@@ -33,5 +33,7 @@ def _extrair_dados_llm(classificacao: RecepcaoLLMClassification) -> dict[str, st
 
     if classificacao.periodo is not None:
         dados["periodo"] = classificacao.periodo
+    if classificacao.hora is not None:
+        dados["hora"] = classificacao.hora
 
     return dados

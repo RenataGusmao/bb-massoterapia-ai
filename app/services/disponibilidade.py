@@ -14,10 +14,13 @@ LIMITE_OPCOES_CHAT = 5
 def consultar_disponibilidade_chat(dados_extraidos: dict[str, str]) -> dict:
     dia = resolver_data_referencia(dados_extraidos.get("referencia_data"))
     periodo = PERIODOS.get(dados_extraidos.get("periodo"))
+    hora_pedida = dados_extraidos.get("hora")
     horarios = listar_horarios(apenas_disponiveis=True, dia=dia)
     # The effective view already enforces calendar, blocks, time and physical occupancy.
     horarios = [h for h in horarios if h.get("disponivel") and (
         periodo is None or periodo[0] <= time.fromisoformat(str(h["hora_inicio"])) < periodo[1]
+    ) and (
+        hora_pedida is None or time.fromisoformat(str(h["hora_inicio"])).strftime("%H:%M") == hora_pedida
     )]
     opcoes = [
         {"indice": i, "horario_id": str(h["id"]), "massoterapeuta_id": None,
@@ -29,4 +32,18 @@ def consultar_disponibilidade_chat(dados_extraidos: dict[str, str]) -> dict:
 
 
 def resolver_data_referencia(referencia_data: str | None) -> date:
-    return data_local() + timedelta(days=1 if referencia_data == "AMANHA" else 0)
+    hoje = data_local()
+    if referencia_data == "AMANHA":
+        return hoje + timedelta(days=1)
+    if referencia_data in (None, "HOJE"):
+        return hoje
+
+    dias = {
+        "SEGUNDA": 0, "TERCA": 1, "QUARTA": 2, "QUINTA": 3,
+        "SEXTA": 4, "SABADO": 5, "DOMINGO": 6,
+    }
+    alvo = dias.get(referencia_data)
+    if alvo is None:
+        return hoje
+    distancia = (alvo - hoje.weekday()) % 7
+    return hoje + timedelta(days=distancia or 7)

@@ -11,5 +11,6 @@ class RecepcaoLLMClassification(BaseModel):
         "NAO_ENTENDIDO",
     ]
     confianca: float = Field(..., ge=0, le=1)
-    referencia_data: Literal["HOJE", "AMANHA"] | None = None
+    referencia_data: Literal["HOJE", "AMANHA", "SEGUNDA", "TERCA", "QUARTA", "QUINTA", "SEXTA", "SABADO", "DOMINGO"] | None = None
     periodo: Literal["MANHA", "TARDE", "NOITE"] | None = None
+    hora: str | None = None

@@ -295,3 +295,23 @@ def test_cliente_ausente_nao_impede_orientacao_e_health(ambiente, caplog):
     assert client.get("/health").status_code == 200
     assert "llm_nao_configurado" in caplog.text and "SEGREDO_FICTICIO" not in caplog.text
     llm.invoke.assert_not_called()
+
+
+def test_extrai_dia_da_semana_e_horario_do_pedido():
+    from app.agents.recepcao.agent import extrair_dados_basicos
+
+    assert extrair_dados_basicos("Quero marcar uma massagem na sexta às 14h") == {
+        "referencia_data": "SEXTA", "hora": "14:00",
+    }
+    assert extrair_dados_basicos("Quero massagem amanhã de manhã") == {
+        "referencia_data": "AMANHA", "periodo": "MANHA",
+    }
+
+
+def test_dia_da_semana_e_resolvido_para_proxima_ocorrencia(monkeypatch):
+    from datetime import date
+    from app.services import disponibilidade
+
+    monkeypatch.setattr(disponibilidade, "data_local", lambda: date(2026, 12, 2))  # quarta-feira
+    assert disponibilidade.resolver_data_referencia("SEXTA") == date(2026, 12, 4)
+    assert disponibilidade.resolver_data_referencia("QUARTA") == date(2026, 12, 9)
