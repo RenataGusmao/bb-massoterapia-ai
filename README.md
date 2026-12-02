@@ -54,7 +54,7 @@ A publicação desta branch não equivale a merge ou deploy em produção.
 | Bem-estar | Orientações contextualizadas por Gemini, com guardrails e fallback determinístico, sem diagnóstico ou prescrição, com JWT |
 | Chat | Roteamento, consulta de vagas, seleção e confirmação pelo grafo existente; sessões vinculadas ao usuário |
 
-Os únicos perfis autenticados são `admin` e `colaborador`. A terceirizada não é um perfil ativo. Na `main`, o cancelamento é feito por administrador em `PATCH /agendamentos/{agendamento_id}/status`; não há rota de cancelamento self-service para colaborador nem cancelamento textual no grafo.
+Os únicos perfis autenticados são `admin` e `colaborador`. A terceirizada não é um perfil ativo. O colaborador pode cancelar a própria sessão em POST /agendamentos/{agendamento_id}/cancelar. O administrador usa PATCH /agendamentos/{agendamento_id}/status. O grafo cobre a criação de reservas.
 
 ## Tecnologias
 
@@ -253,6 +253,7 @@ Todas as rotas abaixo foram conferidas no router e no OpenAPI da base de referê
 | GET | `/agendamentos/me` | Listar reservas do vínculo autenticado | JWT admin/colaborador com vínculo |
 | GET | `/agendamentos/{agendamento_id}` | Consultar reserva | JWT admin ou proprietário |
 | PATCH | `/agendamentos/{agendamento_id}/status` | Cancelar, concluir ou registrar falta | JWT admin |
+| POST | `/agendamentos/{agendamento_id}/cancelar` | Cancelar sessão própria | JWT colaborador com vínculo ativo |
 | POST | `/graph/agendamentos` | Criar reserva via LangGraph | JWT admin ou próprio colaborador; exige prontidão |
 | POST | `/chat` | Orientar ou consultar/selecionar/confirmar reserva | JWT admin/colaborador; confirmação exige prontidão |
 | POST | `/agents/bem-estar` | Orientações gerais de massoterapia | JWT admin/colaborador |
@@ -307,7 +308,7 @@ Para `POST /graph/agendamentos`, envie os mesmos IDs ou uma solicitação textua
 
 Na `main`, `colaborador_id` é obrigatório nos dois caminhos do grafo. Se `horario_id` estiver presente, a interpretação é dispensada. Não acrescente `massoterapeuta_id` a esses corpos.
 
-Cancelamento publicado, **com JWT admin**, em `PATCH /agendamentos/{agendamento_id}/status`:
+Cancelamento administrativo, **com JWT admin**, em `PATCH /agendamentos/{agendamento_id}/status`:
 
 ```json
 {"status": "CANCELADO"}
@@ -589,6 +590,7 @@ Não há garantia de execução periódica enquanto o processo estiver suspenso.
 | [Agenda automática e operação](database/README_agenda_automatica.md) | Referência atual para calendário, chave de leitura, prontidão, locks e upgrade 006–008 |
 | [Integração de bem-estar e chat](database/README_bem_estar.md) | Diagnóstico, origem da contribuição, contratos, segurança, testes e demonstração |
 | [Agendamentos transacionais](database/README_agendamentos.md) | Regras, estados, conflitos e ambiente PostgreSQL descartável |
+| [Cancelamento direto pelo colaborador](docs/AGENDAMENTO_DIRETO_COLABORADOR.md) | Matriz de integração, contrato HTTP e roteiro de teste local |
 | [Disponibilidade sem profissional](database/README_disponibilidade.md) | Lotes, vagas, capacidade e preservação do legado |
 | [Segurança e permissões](database/README_seguranca.md) | Escopo da 005 e limites dos privilégios padrão; ler junto com o guia atual |
 | [Acesso da terceirizada](database/README_terceirizada.md) | Registro histórico da 004, não uma funcionalidade ativa |
