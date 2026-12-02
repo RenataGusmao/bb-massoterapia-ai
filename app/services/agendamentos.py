@@ -6,6 +6,7 @@ from app.database.repositories.colaboradores import buscar_colaborador_por_id
 from app.database.repositories.agendamentos import (
     AgendamentoRPCError,
     atualizar_status_agendamento,
+    buscar_agendamento_por_id,
     buscar_agendamentos_validos_no_intervalo,
     criar_agendamento_transacional,
 )
@@ -243,3 +244,9 @@ def alterar_status_agendamento(agendamento_id: UUID, novo_status: AgendamentoSta
         return atualizar_status_agendamento(agendamento_id, status_valor)
     except AgendamentoRPCError as exc:
         raise _traduzir_erro_rpc(exc) from exc
+
+def cancelar_agendamento_do_colaborador(agendamento_id: UUID, colaborador_id: UUID) -> dict:
+    agendamento = buscar_agendamento_por_id(agendamento_id)
+    if agendamento is None or str(agendamento["colaborador_id"]) != str(colaborador_id):
+        raise AgendamentoNaoEncontradoError("Agendamento não encontrado.")
+    return alterar_status_agendamento(agendamento_id, AgendamentoStatus.CANCELADO)

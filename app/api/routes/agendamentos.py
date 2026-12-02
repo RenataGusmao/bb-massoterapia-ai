@@ -28,6 +28,7 @@ from app.services.agendamentos import (
     MassoterapeutaNaoEncontradoError,
     StatusInvalidoError,
     alterar_status_agendamento,
+    cancelar_agendamento_do_colaborador,
     criar_agendamento_para_horario,
 )
 
@@ -165,6 +166,40 @@ def alterar_status(agendamento_id: UUID, payload: AgendamentoStatusUpdate) -> di
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Erro ao atualizar agendamento.",
         ) from exc
+
+
+@router.post(
+    "/{agendamento_id}/cancelar",
+    response_model=AgendamentoResponse,
+    summary="Cancelar agendamento próprio",
+    responses={
+        401: {"description": "Token ausente, inválido ou expirado."},
+        403: {"description": "Operação restrita ao perfil colaborador com vínculo ativo."},
+        404: {"description": "Agendamento inexistente ou não pertence ao colaborador."},
+        409: {"description": "Transição não permitida ou conflito concorrente."},
+        500: {"description": "Erro interno controlado."},
+        503: {"description": "Banco de dados não configurado ou falha na consulta do usuário."},
+    },
+)
+def cancelar_agendamento_proprio(
+    agendamento_id: UUID,
+    usuario: UsuarioAutenticado = Depends(require_agendamento_user),
+) -> dict:
+    """Cancela uma sessão do colaborador autenticado e devolve a vaga na mesma transação.
+
+    Uma repetição devolve o registro cancelado. Sessões concluídas ou faltas não podem ser canceladas.
+    """
+    if usuario.role != UsuarioRole.COLABORADOR or usuario.colaborador_id is None:
+        raise HTTPException(status_code=403, detail="Operação restrita ao colaborador.")
+
+    try:
+        return cancelar_agendamento_do_colaborador(agendamento_id, usuario.colaborador_id)
+    except AgendamentoRegraError as exc:
+        raise HTTPException(status_code=exc.status_http, detail=str(exc)) from exc
+    except SupabaseConfigurationError as exc:
+        raise HTTPException(status_code=503, detail="Banco de dados não configurado.") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="Erro ao cancelar agendamento.") from exc
 
 
 @router.get("/me", response_model=list[AgendamentoResponse])
