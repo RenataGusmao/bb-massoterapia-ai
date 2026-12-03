@@ -51,3 +51,8 @@ Thumbs.db
 # VS Code
 .vscode/
 
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.env
