@@ -111,7 +111,10 @@ def test_chat_distingue_bem_estar_fora_escopo_e_ambiguo(ambiente):
         ("Quero cancelar meu agendamento", "fora_de_escopo"),
     ]:
         r = client.post("/chat", json={"mensagem": mensagem})
-        assert r.status_code == 200 and r.json()["status"] == status
+        assert r.status_code == 200, (
+    f"HTTP {r.status_code} | Resposta: {r.text}"
+)
+    assert r.json()["status"] == status
     listar.assert_not_called()
     assert not agent.processar_orientacao("Qual a capital da Franca?")["permitido"]
 

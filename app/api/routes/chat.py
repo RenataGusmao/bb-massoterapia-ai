@@ -36,7 +36,9 @@ def conversar(payload: ChatRequest, usuario: UsuarioAutenticado = Depends(requir
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(503, "Chat temporariamente indisponivel.") from exc
+        raise HTTPException(
+        503,
+        "Chat temporariamente indisponivel.") from exc
     codigo = resultado.pop("status_http", 200)
     conteudo = ChatResponse.model_validate(resultado)
     return JSONResponse(status_code=codigo, content=jsonable_encoder(conteudo),

@@ -14,7 +14,7 @@ from app.memory.models import SessionContext
 from app.services.disponibilidade import consultar_disponibilidade_chat
 from app.services.agenda_automatica import exigir_prontidao_http
 from app.agents.bem_estar.safety import identificar_limite_de_seguranca
-
+from datetime import date
 
 RESPOSTA_COLETAR_DADOS = (
     "Para continuar, me informe a data ou se prefere manhã, tarde ou noite."
@@ -100,14 +100,55 @@ def _processar_turno(session: SessionContext, mensagem: str, expirou: bool) -> d
         return _selecionar_opcao(session, texto, expirou)
 
     recepcao = processar_mensagem_recepcao(mensagem)
-    if (recepcao["intencao"] == Intencao.NAO_ENTENDIDO
-            and session.ultima_intencao == Intencao.AGENDAMENTO
-            and recepcao["dados_extraidos"]):
-        dados = {**session.dados_extraidos, **recepcao["dados_extraidos"]}
-        recepcao = {**recepcao, "intencao": Intencao.AGENDAMENTO,
-                    "dados_extraidos": dados, "encaminhar_para": "agendamento",
-                    "dados_faltantes": [] if "referencia_data" in dados else ["data"],
-                    "acao": "CONSULTAR_DISPONIBILIDADE" if "referencia_data" in dados else "COLETAR_DADOS"}
+
+    dados_mensagem = recepcao["dados_extraidos"]
+
+    # Recupera os dados anteriores do agendamento.
+    dados_agendamento = {
+        **session.dados_extraidos,
+        **dados_mensagem,
+    }
+
+    possui_data_mensagem = (
+    dados_mensagem.get("referencia_data") in ("HOJE", "AMANHA")
+    or bool(dados_mensagem.get("data_especifica"))
+    )
+
+    # Recupera o contexto quando o usuário informa somente uma data.
+    if (
+        recepcao["intencao"] == Intencao.NAO_ENTENDIDO
+        and session.ultima_intencao == Intencao.AGENDAMENTO
+        and possui_data_mensagem
+    ):
+        recepcao = {
+            **recepcao,
+            "intencao": Intencao.AGENDAMENTO,
+            "dados_extraidos": dados_agendamento,
+            "encaminhar_para": "agendamento",
+            "dados_faltantes": [],
+            "acao": "CONSULTAR_DISPONIBILIDADE",
+        }
+
+    # Trata uma nova solicitação de agendamento.
+    elif recepcao["intencao"] == Intencao.AGENDAMENTO:
+        possui_data = (
+    dados_agendamento.get("referencia_data") in ("HOJE", "AMANHA")
+    or bool(dados_agendamento.get("data_especifica"))
+   )
+
+        recepcao = {
+            **recepcao,
+            "dados_extraidos": dados_agendamento,
+            "encaminhar_para": "agendamento",
+            "dados_faltantes": [] if possui_data else ["data"],
+            "acao": (
+                "CONSULTAR_DISPONIBILIDADE"
+                if possui_data
+                else "COLETAR_DADOS"
+            ),
+        }
+
+
     estado: OrchestratorState = {
         "session_id": session.session_id,
         "mensagem": mensagem,
@@ -479,13 +520,23 @@ def _descrever_consulta(dados_extraidos: dict[str, str]) -> str:
         "HOJE": "hoje",
         "AMANHA": "amanhã",
     }
+
     periodos = {
         "MANHA": "de manhã",
         "TARDE": "à tarde",
         "NOITE": "à noite",
     }
 
-    data = datas.get(dados_extraidos.get("referencia_data"), "a data informada")
+    data_especifica = dados_extraidos.get("data_especifica")
+
+    if data_especifica:
+        data = date.fromisoformat(data_especifica).strftime("%d/%m/%Y")
+    else:
+        data = datas.get(
+            dados_extraidos.get("referencia_data"),
+            "a data informada"
+        )
+
     periodo = periodos.get(dados_extraidos.get("periodo"))
 
     if periodo is None:
