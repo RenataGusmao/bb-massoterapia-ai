@@ -1,200 +1,154 @@
-<img width="1632" height="806" alt="image" src="https://github.com/user-attachments/assets/1048c2b3-e08b-406b-a8d4-ca98433a7235" />
+# EcoFit · Backend
 
+Backend do EcoFit, também identificado como **BB Massoterapia AI** na API e no repositório. O projeto organiza a oferta de sessões de massoterapia para colaboradores do Banco do Brasil. O aplicativo permite consultar vagas, reservar e cancelar sessões próprias. A administração mantém a agenda e os cadastros. Os agentes ajudam no agendamento em linguagem natural e oferecem orientações gerais de bem-estar.
 
-# BB Massoterapia AI
+<img width="1632" height="806" alt="Imagem de apresentação do projeto EcoFit" src="https://github.com/user-attachments/assets/1048c2b3-e08b-406b-a8d4-ca98433a7235" />
 
-Backend de agendamento de massoterapia corporativa, desenvolvido em Python com FastAPI, Supabase/PostgreSQL e LangGraph integrado ao Google Gemini. Centraliza a oferta de sessões, o acesso individual dos colaboradores e as regras de reserva, mantendo a decisão transacional no banco de dados.
+![Python 3.12.5 no Render](https://img.shields.io/badge/Python-3.12.5-3776AB)
+![FastAPI 0.116.1](https://img.shields.io/badge/FastAPI-0.116.1-009688)
+![API 0.3.0](https://img.shields.io/badge/API-0.3.0-293DCA)
 
-O contexto do projeto é o atendimento institucional a colaboradores. O MVP reduz o cadastro repetitivo de horários e evita conflitos de reservas, sem atribuir um profissional no momento do agendamento. Este repositório contém a API, as migrations, os testes e os guias operacionais; não contém uma interface web para o usuário final.
+[API](https://bb-massoterapia-ai.onrender.com) · [Swagger](https://bb-massoterapia-ai.onrender.com/docs) · [OpenAPI](https://bb-massoterapia-ai.onrender.com/openapi.json) · [Aplicativo mobile](https://github.com/WesleyTelles/frontend-bb-massoterapia)
 
-**Referência desta documentação:** integração de bem-estar em `feature/agente-bem-estar`, sobre a `origin/main` de base `578f4df`, com migrations 001–008 inalteradas. Esta branch ainda precisa de revisão e implantação para disponibilizar as novas rotas em produção. A implementação de cancelamento por linguagem natural permanece isolada em outra branch e **não faz parte desta entrega**. Os endereços de produção são informados pela equipe; a disponibilidade e a configuração remotas não são certificadas por este documento.
+## Índice
 
-Consulte o [guia de integração dos agentes](database/README_bem_estar.md) para diagnóstico do ZIP, segurança, contratos e demonstração no Swagger.
-
-Para continuidade pela equipe, consulte o [relatório de repasse técnico do agente de bem-estar](docs/RELATORIO_REPASSE_AGENTE_BEM_ESTAR.md), com histórico, evidências, pendências e roteiro de validação.
-
-- API publicada: [bb-massoterapia-ai.onrender.com](https://bb-massoterapia-ai.onrender.com).
-- Swagger publicado: [documentação interativa](https://bb-massoterapia-ai.onrender.com/docs).
-- Versão declarada no FastAPI: `0.3.0`.
-
-**Revisão do bem-estar:** geração contextualizada via Gemini, com validação
-de saída e fallback determinístico, sem alterar o contrato HTTP ou as categorias.
-A publicação desta branch não equivale a merge ou deploy em produção.
-
-## Navegação
-
-- [Escopo e funcionalidades](#escopo-e-funcionalidades)
-- [Tecnologias](#tecnologias)
-- [Arquitetura](#arquitetura)
+- [Estado da entrega](#estado-da-entrega)
+- [Funcionalidades e perfis](#funcionalidades-e-perfis)
+- [Stack e arquitetura](#stack-e-arquitetura)
 - [Estrutura do repositório](#estrutura-do-repositório)
 - [Regras de negócio](#regras-de-negócio)
 - [Agenda automática](#agenda-automática)
-- [API e permissões](#api-e-permissões)
-- [Autenticação e segurança](#autenticação-e-segurança)
-- [Execução local](#execução-local)
+- [Agendamento direto e inteligente](#agendamento-direto-e-inteligente)
 - [Banco de dados e migrations](#banco-de-dados-e-migrations)
-- [LangGraph e inteligência artificial](#langgraph-e-inteligência-artificial)
-- [Testes e qualidade](#testes-e-qualidade)
+- [Endpoints](#endpoints)
+- [Exemplos da API](#exemplos-da-api)
+- [Execução local](#execução-local)
+- [Segurança e privacidade](#segurança-e-privacidade)
+- [Testes](#testes)
+- [Demonstração no Swagger](#demonstração-no-swagger)
+- [Integração com o aplicativo](#integração-com-o-aplicativo)
 - [Deploy e operação](#deploy-e-operação)
 - [Limitações e evolução](#limitações-e-evolução)
+- [Equipe e contexto acadêmico](#equipe-e-contexto-acadêmico)
 - [Documentação complementar](#documentação-complementar)
 
-## Escopo e funcionalidades
+## Estado da entrega
 
-| Área | Funcionalidade implementada |
+| Situação | Evidência |
 | --- | --- |
-| Contas | Login JWT, consulta do usuário autenticado e provisionamento administrativo de contas individuais |
-| Colaboradores | Cadastro, listagem administrativa e consulta do próprio cadastro |
-| Disponibilidades | Geração automática de sessões e consulta de vagas efetivamente disponíveis |
-| Reservas | Agendamento por IDs ou por solicitação textual interpretada pelo Gemini |
-| Histórico | Consulta de reservas, preservação dos cancelados e atualização administrativa de status |
-| Calendário | Feriados nacionais e bloqueios administrativos de datas ou intervalos |
-| Profissionais | Cadastro de referência, sem perfil/login; leitura operacional com chave separada |
-| Operação | Diagnóstico de processo, conexão com o banco e prontidão da agenda |
-| Bem-estar | Orientações contextualizadas por Gemini, com guardrails e fallback determinístico, sem diagnóstico ou prescrição, com JWT |
-| Chat | Roteamento, consulta de vagas, seleção e confirmação pelo grafo existente; sessões vinculadas ao usuário |
+| Contrato publicado | Em 3 de dezembro de 2026, o OpenAPI público v0.3.0 apresentou os mesmos 25 caminhos, 30 operações e componentes do código local da `main` (`d031bdc`). Inclui reserva direta, cancelamento próprio, chat e bem-estar. |
+| Serviços públicos consultados | `GET /health`, `/health/db`, `/ready`, `/docs` e `/openapi.json` responderam HTTP 200 no momento da consulta. |
+| Alterações locais de API | A comparação do OpenAPI não mostrou rotas locais adicionais. O contrato HTTP por si só não identifica a revisão implantada de lógica interna, como o reconhecimento de datas no chat. |
+| Aplicativo | A branch `feature/ecofit-experiencia-agendamento` (`444e5df`) consome a reserva direta, o histórico, o cancelamento próprio e os agentes. |
+| Experimental ou fora do escopo | Cancelamento textual permanece na branch `feature/langgraph-cancelamento`. Remarcação dedicada ainda não tem contrato na API atual. |
 
-Os únicos perfis autenticados são `admin` e `colaborador`. A terceirizada não é um perfil ativo. O colaborador pode cancelar a própria sessão em POST /agendamentos/{agendamento_id}/cancelar. O administrador usa PATCH /agendamentos/{agendamento_id}/status. O grafo cobre a criação de reservas.
+## Funcionalidades e perfis
 
-## Tecnologias
-
-| Camada | Tecnologia e finalidade |
+| Área | Funcionalidades |
 | --- | --- |
-| API | Python; FastAPI `0.116.1`; Uvicorn `0.35.0`; schemas Pydantic para entradas, respostas e contratos RPC |
-| Persistência | PostgreSQL no Supabase; SDK `supabase` 2.x para consultas pela Data API e chamadas RPC |
-| IA | LangGraph 1.x para orquestração; `langchain-google-genai` 2.x e `ChatGoogleGenerativeAI` para interpretar pedidos |
-| Segurança | PyJWT para JWT; `pwdlib[argon2]` para hash de senhas; `email-validator` para e-mails |
-| Calendário | `holidays` para feriados nacionais; `zoneinfo` e `tzdata` para datas locais |
-| Configuração | `python-dotenv`, variáveis de ambiente e configurações carregadas por `app/core/config.py` |
-| Infraestrutura | Render, com Blueprint em `render.yaml`; Supabase separado do processo da API |
-| Qualidade | pytest, HTTPX/TestClient, mocks e psycopg 3 opcional para PostgreSQL local real |
+| Contas | Login por e-mail e senha, token JWT, identidade da sessão e provisionamento administrativo de contas individuais |
+| Agenda | Geração automática, consulta de vagas, criação administrativa de lotes e bloqueios de dias ou intervalos |
+| Sessões | Reserva manual ou conversacional, histórico, cancelamento próprio e atualização administrativa de status |
+| Agentes | Recepção para consultar, selecionar e confirmar horários e agente de bem-estar com orientações gerais |
+| Operação | Leitura agregada da agenda, diagnóstico da API e do banco e verificação de prontidão |
 
-As dependências efetivas estão em [requirements.txt](requirements.txt) e [requirements-postgres-test.txt](requirements-postgres-test.txt). Pydantic é utilizado pelo código e instalado como dependência do FastAPI; não existe pin direto separado no arquivo principal. O runtime declarado no Render é Python `3.12.5`.
+| Ação | Colaborador | Administrador |
+| --- | --- | --- |
+| Consultar identidade e vagas | Própria identidade e vagas disponíveis | Própria identidade e vagas disponíveis |
+| Consultar cadastro e reservas | Próprio cadastro e reservas | Cadastros e reservas de todos. `/agendamentos/me` exige vínculo próprio |
+| Reservar | Para o próprio vínculo ativo | Pode indicar o colaborador no corpo conforme o contrato |
+| Cancelar | Própria sessão em `/agendamentos/{agendamento_id}/cancelar` | Atualização administrativa em `/agendamentos/{agendamento_id}/status` |
+| Concluir ou registrar falta | — | Atualização administrativa de status |
+| Gerenciar contas, disponibilidades e bloqueios | — | Cadastro/provisionamento, criação de disponibilidades, sincronização e gestão de bloqueios |
+| Usar chat e bem-estar | Sim | Sim. A confirmação no chat exige um colaborador definido |
 
-## Arquitetura
+`admin` e `colaborador` são os únicos perfis JWT reconhecidos pela API. `massoterapeutas` é uma entidade de referência com rotas de cadastro e consulta. A leitura operacional `/agenda/atendimentos` usa `X-Agenda-Key` e retorna somente dados agregados. A antiga terceirizada permanece no histórico de migrations e registros inativos.
+
+## Stack e arquitetura
+
+| Tecnologia | Responsabilidade |
+| --- | --- |
+| Python 3.12.5 no Render, FastAPI 0.116.1 e Uvicorn 0.35.0 | Runtime, aplicação ASGI, rotas HTTP e Swagger/OpenAPI |
+| Pydantic | Validação de requisições, respostas HTTP e envelopes das RPCs. A versão é resolvida pelas dependências |
+| Supabase SDK 2.x e PostgreSQL | Data API, chamadas RPC, persistência e integridade transacional |
+| LangGraph 1.x e `langchain-google-genai` 2.x | Grafo de criação e chamadas controladas ao Google Gemini |
+| PyJWT 2.x e `pwdlib[argon2]` | Emissão e verificação de JWT e hash de senhas |
+| `holidays`, `zoneinfo` e `tzdata` | Calendário nacional e conversão de datas de Brasília |
+| `pytest` 8.x, HTTPX/TestClient e psycopg 3 opcional | Testes de contrato, regressão e transações em PostgreSQL |
+| Render | Hospedagem do processo da API conforme o Blueprint |
+
+Os pins e intervalos estão nos [requisitos da aplicação](requirements.txt) e nos [requisitos de teste PostgreSQL](requirements-postgres-test.txt).
 
 ```mermaid
 flowchart TD
-    Cliente["Cliente HTTP / Swagger"] --> API["FastAPI: rotas e schemas"]
-    API --> JWT["JWT + usuário e vínculo ativos no banco"]
-    JWT --> REST["Fluxo REST"]
-    JWT --> Grafo["LangGraph de criação"]
-    JWT --> Chat["Chat autenticado e sessão vinculada"]
-    Chat --> Roteador["Guardrails e classificação"]
-    Roteador --> BemEstar["Bem-estar: guardrails, geração e fallback"]
-    Roteador --> Vagas["Consulta, seleção e confirmação"]
-    Vagas --> Grafo
-    Roteador --> Classificador["Gemini opcional para mensagens não reconhecidas"]
-    Grafo --> Entrada{"horario_id informado?"}
-    Entrada -->|Sim| Validacao["Validações determinísticas"]
-    Entrada -->|Não| Interprete["Interpretador + vagas reais"]
-    Interprete --> Gemini["Google Gemini"]
-    Gemini -->|seleção de vaga| Conferencia["Conferência do ID retornado"]
-    BemEstar <-->|orientação contextual| Gemini
-    Conferencia --> Validacao
-    Validacao --> Servicos["Services"]
-    REST --> Servicos
-    Servicos --> Repo["Repositories / SDK Supabase"]
-    Repo --> Banco["PostgreSQL: RPCs, locks e constraints"]
-    Leitor["Profissional com X-Agenda-Key"] --> Leitura["Rota de leitura agregada"]
-    Leitura --> Repo
-    Worker["Sincronização no lifespan e worker periódico"] --> Banco
-    Prontidao["/ready + proteção de criação"] --> Verificacao["Verificar cobertura efetiva"]
-    Verificacao --> Banco
+  Mobile["EcoFit mobile · React Native / Expo / TypeScript"] -->|"HTTPS REST · Bearer JWT"| API["FastAPI · rotas e schemas"]
+  API --> Auth["Autenticação JWT, perfis e vínculo"]
+  Auth --> Direto["Rotas REST · vagas, reserva, histórico e cancelamento"]
+  Auth --> Chat["Chat · recepção e contexto da sessão"]
+  Auth --> Bem["Agente de bem-estar"]
+  Auth --> Grafo["LangGraph · criação estruturada ou textual"]
+  Chat -->|"Consulta de vagas"| Servicos["Serviços de negócio compartilhados"]
+  Chat -->|"Seleção e confirmação"| Grafo
+  Chat -->|"Orientação"| Bem
+  Chat -.->|"Classificação complementar"| Gemini["Google Gemini"]
+  Grafo -.->|"Interpretação de texto no endpoint do grafo"| Gemini
+  Bem -.->|"Orientação contextual validada"| Gemini
+  Direto --> Servicos
+  Grafo --> Servicos
+  Auth --> Repo["Repositories · SDK Supabase"]
+  Servicos --> Repo
+  Repo --> DB["Supabase / PostgreSQL · RPCs, locks e constraints"]
+  Leitura["Leitura agregada · X-Agenda-Key"] --> Repo
 ```
 
-As rotas autenticam e autorizam o solicitante; os schemas validam o contrato. Services traduzem regras e erros; repositories encapsulam o acesso ao Supabase. A criação e a atualização de status são finalizadas por RPCs transacionais, não por uma sequência de escritas HTTP compensatórias.
+O FastAPI publica contratos Pydantic e aplica as dependências de autorização nas rotas. Os serviços organizam as operações e traduzem erros de negócio. Os repositories encapsulam consultas e chamadas à Data API. A reserva e o cancelamento dependem de RPCs transacionais do PostgreSQL. O app oferece um canal direto quando o colaborador prefere escolher com o calendário ou quando a IA está indisponível.
 
-O grafo faz pré-validações, mas não substitui as verificações sob locks no PostgreSQL. A leitura dos profissionais usa autenticação por chave, sem usuário JWT, e entrega somente contagens e intervalos.
-
-O bem-estar não utiliza o grafo de reserva: mensagens permitidas seguem para
-geração e categorização em uma chamada ao mesmo cliente Gemini. Pedidos clínicos
-reconhecidos não chegam ao modelo. JSON/schema, escopo e filtros de saída são
-conferidos antes da resposta; falhas usam orientação de apoio sinalizada no texto
-e logs sem conteúdo sensível. O modelo classifica a intenção predominante pela
-taxonomia existente; benefícios e expectativas cabem em `BEM_ESTAR_GERAL`.
-As heurísticas locais servem à segurança e ao modo degradado, sem sobrescrever
-a classificação de uma resposta válida do Gemini.
+O LangGraph separa interpretação, pré-validação e execução. O Gemini pode classificar mensagens, interpretar uma solicitação textual e gerar orientação contextual sob validação. A escolha final de uma vaga pelos fluxos de reserva passa pela mesma função transacional, com verificação de disponibilidade sob lock.
 
 ## Estrutura do repositório
 
 ```text
-bb-massoterapia-ai/
-|-- app/
-|   |-- main.py                  # FastAPI, lifespan, CORS, /health e /ready
-|   |-- api/router.py            # Routers efetivamente publicados e /health/db
-|   |-- api/routes/              # Auth, cadastros, horários, agenda e reservas
-|   |-- core/                    # Configuração, JWT, hashes e datas locais
-|   |-- schemas/                 # Contratos Pydantic
-|   |-- services/                # Provisionamento, reservas e sincronização
-|   |-- database/supabase.py     # Cliente servidor Supabase
-|   |-- database/repositories/   # Consultas e adaptação dos envelopes RPC
-|   |-- graphs/agendamento/      # Estado, nós e roteamento do grafo de criação
-|   |-- agents/                 # Interpretador ativo e módulos auxiliares
-|   |-- llm/                    # Classificação Gemini opcional da recepção
-|   |-- memory/                 # Sessões efêmeras vinculadas ao usuário
-|   `-- models/                 # Pacote reservado; não é uma camada ORM
-|-- database/
-|   |-- schema.sql              # Base para instalação nova
-|   |-- auth_schema.sql         # Estrutura inicial de usuários
-|   |-- migrations/             # Evolução incremental 001–008
-|   |-- diagnostico_*.sql        # Inspeções para operação manual
-|   `-- README_*.md             # Guias especializados e históricos
-|-- tests/                      # HTTP, regras, IA e PostgreSQL opt-in
-|-- .env.example                # Configuração de exemplo, sem segredos
-|-- requirements.txt
-|-- requirements-postgres-test.txt
-`-- render.yaml
+app/
+  main.py                    FastAPI, CORS, ciclo de vida e saúde
+  api/router.py              Registro das rotas expostas
+  api/routes/                Endpoints REST e autorização
+  core/                      Configuração, datas, JWT e senhas
+  schemas/                   Contratos Pydantic
+  services/                  Contas, agenda, disponibilidade e reservas
+  database/repositories/     Consultas e RPCs via Supabase
+  graphs/agendamento/        Estados, nós e condições da criação com LangGraph
+  agents/                    Recepção, bem-estar, orquestração e interpretador
+  llm/                       Classificação complementar via Gemini
+  memory/                    Contexto temporário do chat
+database/
+  schema.sql                 Schema base
+  auth_schema.sql            Schema inicial de contas
+  migrations/                Evolução ordenada 001–008
+docs/                        Guias de integração e repasse
+tests/                       Testes HTTP, regras, agentes e PostgreSQL opcional
+.env.example                 Configuração de exemplo
+render.yaml                  Blueprint do Render
+requirements*.txt            Dependências
 ```
-
-O router inclui o chat central e o endpoint de bem-estar. Os routers legados de recepção isolada e confirmação em `/chat/agendamento/confirmar` permanecem **fora** de [app/api/router.py](app/api/router.py); não são atalhos públicos de reserva. O orquestrador usa memória temporária em processo, não persistência definitiva.
 
 ## Regras de negócio
 
-### Vagas, capacidade e concorrência
+- Um lote de disponibilidade representa data, intervalo e capacidade. Cada vaga física tem um UUID próprio. O agendamento usa `horario_id` e `colaborador_id`. A referência a massoterapeuta é opcional nos registros históricos e fica fora da entrada de criação direta.
+- O intervalo mínimo é de **15 dias entre datas** de sessões `AGENDADO` ou `CONCLUIDO` da mesma pessoa. O banco verifica tanto as datas anteriores quanto as posteriores à solicitação. `CANCELADO` e `FALTOU` ficam fora do cálculo.
+- O PostgreSQL serializa disputas com locks e reforça a integridade com restrição de exclusão GiST e índice único parcial por vaga. A RPC revalida a disponibilidade no momento da escrita. Uma falha não deixa a vaga ocupada sem reserva.
+- A sessão `AGENDADO` pode ser cancelada, concluída ou marcada como falta. Um estado final aceita somente repetição do próprio status. Cancelar preserva o registro no histórico e devolve a vaga física na mesma transação. A view ainda aplica calendário, bloqueios e horário. Repetir o cancelamento antigo preserva uma eventual reserva nova daquela vaga.
 
-- `disponibilidades` representa um lote de data/intervalo, com capacidade fixa.
-- `horarios_disponiveis` representa cada vaga física, identificada por UUID, lote e `numero_vaga`.
-- A reserva recebe `colaborador_id` e `horario_id`. Não recebe `massoterapeuta_id`; esse campo permanece opcional no banco e nas respostas para histórico.
-- Colaborador inexistente/inativo, horário iniciado, vaga ocupada ou calendário impeditivo bloqueiam novas reservas. Vínculos legados com profissional continuam sendo validados quando presentes.
-- A RPC `criar_agendamento_transacional` valida, ocupa a vaga e insere o agendamento na mesma transação. Uma falha desfaz as escritas dessa operação.
-- Locks de linha serializam disputas por colaborador/vaga; constraints reforçam a regra de intervalo e a unicidade da reserva não cancelada.
-- A agenda utiliza também advisory locks para coordenar geração, criação manual e bloqueios. Na criação manual, o gate global antecede os locks de chave e dia, evitando a inversão corrigida na migration 007.
-
-### Intervalo mínimo de 15 dias
-
-A regra compara **datas**, não intervalos de 360 horas. Reservas em `AGENDADO` ou `CONCLUIDO` do mesmo colaborador devem estar separadas por pelo menos 15 dias, tanto antes quanto depois da data solicitada. Uma diferença de 14 dias conflita; 15 dias é permitida. `CANCELADO` e `FALTOU` não entram nessa contagem.
-
-A pré-validação do service ajuda a explicar o conflito; a decisão definitiva é da RPC, reforçada por constraint de exclusão GiST, inclusive sob concorrência.
-
-### Estados e cancelamento
-
-| Estado atual | Alterações permitidas |
+| Operação | Reenvio |
 | --- | --- |
-| `AGENDADO` | `CANCELADO`, `CONCLUIDO`, `FALTOU` ou repetição de `AGENDADO` |
-| `CANCELADO` | Apenas repetição de `CANCELADO` |
-| `CONCLUIDO` | Apenas repetição de `CONCLUIDO` |
-| `FALTOU` | Apenas repetição de `FALTOU` |
-
-Somente `CANCELADO` libera a vaga física, sem apagar o agendamento. `CONCLUIDO` e `FALTOU` mantêm a ocupação histórica; nenhum estado final pode ser reativado. Repetir o cancelamento de um registro antigo não libera a vaga de uma reserva posterior.
-
-O índice único parcial de `horario_id` considera os registros com status diferente de `CANCELADO`. Assim, uma vaga liberada pode ter uma nova reserva e conservar todos os cancelamentos anteriores.
-
-### Idempotência e preservação do legado
-
-| Operação | Garantia |
-| --- | --- |
-| Criação manual de disponibilidade | `chave_idempotencia` UUID: mesmo conteúdo retorna o lote; conteúdo diferente com mesma chave recebe conflito |
-| Bloqueio administrativo | Mesma chave/conteúdo retorna o registro, mesmo inativo; outra intenção de bloqueio requer nova chave |
-| Geração automática | Reutiliza intervalos existentes/sobrepostos, sem duplicar vagas nem reabrir reservas |
-| Atualização de status | Repetição do mesmo status retorna o estado persistido |
-| Criação de agendamento | Não possui chave de idempotência no contrato: repetir uma reserva já criada retorna conflito, não uma segunda reserva |
-
-O upgrade preserva IDs, relacionamentos, timestamps e histórico. Lotes legados sobrepostos não são apagados para forçar a grade nova; podem reduzir a quantidade de novos lotes gerados. A preservação do registro não significa elegibilidade para nova reserva fora do calendário atual.
+| Criar reserva | O contrato dispensa chave. Uma tentativa duplicada recebe conflito em vez de criar outra reserva |
+| Cancelar sessão própria ou atualizar status | Repetir o mesmo estado retorna o registro persistido |
+| Confirmar seleção no chat | Repetir a confirmação na sessão que ainda mantém o resultado retorna a reserva confirmada |
+| Criar lote ou bloqueio | Envie `chave_idempotencia` UUID no JSON. A mesma chave e o mesmo conteúdo reaproveitam o resultado. A mesma chave com conteúdo diferente conflita |
+| Sincronizar agenda | Reaproveita as disponibilidades conforme cobertura, sem reinicializar a ocupação existente |
 
 ## Agenda automática
 
-O fuso efetivamente usado é **`America/Sao_Paulo`**, definido no código Python e no SQL. A janela inclui hoje até hoje + 30 dias: 31 datas corridas, não 31 dias úteis.
+O fuso efetivamente usado é **`America/Sao_Paulo`**, definido no código Python e no SQL. A janela inclui hoje e os 30 dias seguintes, totalizando 31 datas corridas.
 
 | Período | Sessões de 30 minutos |
 | --- | --- |
@@ -202,7 +156,7 @@ O fuso efetivamente usado é **`America/Sao_Paulo`**, definido no código Python
 | Intervalo | Sem atendimento de 11h40 a 13h00 |
 | Tarde | 13h00–13h30; 13h30–14h00; 14h00–14h30; 14h30–15h00; 15h00–15h30; 15h30–16h00 |
 
-São dez intervalos por dia elegível, inicialmente com uma vaga por intervalo. `AGENDA_CAPACIDADE` aceita de 1 a 500 para **novos lotes**; alterar a variável não redimensiona lotes existentes. No dia atual, o gerador não cria sessões já iniciadas.
+São dez intervalos por dia elegível, inicialmente com uma vaga por intervalo. `AGENDA_CAPACIDADE` aceita de 1 a 500 para **novos lotes**. Alterar a variável não redimensiona lotes existentes. No dia atual, o gerador não cria sessões já iniciadas.
 
 ### Feriados e exceções
 
@@ -210,378 +164,467 @@ Atendimento de segunda a sexta-feira, exceto feriados nacionais do Brasil calcul
 
 Feriados estaduais, municipais e institucionais podem ser representados por **bloqueios administrativos de dia inteiro**. Não há importador regional nem cadastro tipado de feriados locais. Não edite `calendario_atendimento.feriado` para registrar exceções locais: a sincronização recalcula esse campo a partir do calendário nacional.
 
-Um bloqueio pode abranger o dia ou um intervalo semiaberto: um bloqueio encerrado às 10h10 não afeta uma sessão iniciada às 10h10. Os registros persistem após novas gerações e cancelamentos; `DELETE /horarios/bloqueios/{bloqueio_id}` apenas os inativa. Nenhum bloqueio cancela automaticamente reservas anteriores: o administrador precisa avaliar os atendimentos afetados.
+Um bloqueio pode abranger o dia ou um intervalo semiaberto. Um bloqueio encerrado às 10h10 não afeta uma sessão iniciada às 10h10. Os registros persistem após novas gerações e cancelamentos. `DELETE /horarios/bloqueios/{bloqueio_id}` apenas os inativa. Nenhum bloqueio cancela automaticamente reservas anteriores. O administrador precisa avaliar os atendimentos afetados.
 
 ### Sincronização e prontidão
 
-O lifespan inicia a sincronização em segundo plano. O worker verifica a necessidade de recuperação em intervalos de até cerca de um minuto, renova a agenda a cada hora e na mudança de dia. Reexecuções são idempotentes; não é necessário cadastrar horários diariamente.
+O lifespan inicia a sincronização em segundo plano. O worker verifica a necessidade de recuperação em intervalos de até cerca de um minuto, renova a agenda a cada hora e na mudança de dia. Reexecuções são idempotentes e permitem operar sem cadastro diário de horários.
 
 A primeira sincronização só marca a agenda pronta após a RPC `verificar_prontidao_agenda` confirmar calendário e cobertura efetiva dos intervalos no banco. Fins de semana, feriados, bloqueios e sessões já iniciadas não são exigidos como vagas novas. A verificação também aceita a cobertura por lotes legados conforme a política de preservação.
 
-`/ready`, a criação de disponibilidades e os dois fluxos de criação de agendamentos exigem prontidão. Falha inicial, mudança de dia ou falha posterior de verificação retornam **503**, com indicação para tentar novamente; o processo continua vivo para diagnóstico e recuperação.
+A prontidão é exigida por `/ready`, pela criação de disponibilidades e pela criação de reservas, inclusive na confirmação pelo chat. Falhas de verificação devolvem **503** enquanto o processo continua disponível para diagnóstico.
 
-Se o Render suspender a instância, não há manutenção da janela enquanto o processo estiver parado. Ao inicializar novamente, a prontidão é reiniciada e a janela é recomposta antes de aceitar novas reservas. Se a configuração desativar o worker, será necessária sincronização administrativa explícita; desativá-lo não contorna a proteção de prontidão.
+Se o Render suspender a instância, não há manutenção da janela enquanto o processo estiver parado. Ao inicializar novamente, a prontidão é reiniciada e a janela é recomposta antes de aceitar novas reservas. Se o worker estiver desativado, execute a sincronização administrativa para atingir a prontidão.
 
-## API e permissões
+## Agendamento direto e inteligente
 
-Todas as rotas abaixo foram conferidas no router e no OpenAPI da base de referência. **JWT** significa `Authorization: Bearer <token>`. O cadastro de massoterapeutas não cria contas.
+| Canal | Como funciona | Uso de IA |
+| --- | --- | --- |
+| Direto | Consulta em `GET /horarios`, reserva em `POST /agendamentos`, histórico em `/agendamentos/me` e cancelamento próprio pelo ID | As operações funcionam sem Gemini e sem LangGraph |
+| Conversacional | `POST /chat` identifica a intenção, consulta vagas reais e guarda as opções antes da seleção e confirmação | Classificação complementar quando necessária. A confirmação usa o grafo com a vaga já selecionada |
+| Grafo por requisição | `POST /graph/agendamentos` exige `colaborador_id` e aceita uma vaga por `horario_id` ou uma solicitação por `mensagem` | O caminho textual usa Gemini com até 40 grupos de vagas consultadas. O caminho estruturado usa o ID informado |
 
-| Método | Rota | Finalidade | Autenticação e permissão |
-| --- | --- | --- | --- |
-| GET | `/` | Identificação da API | Pública |
-| GET | `/health` | Saúde básica do processo | Pública |
-| GET | `/health/db` | Consulta simples ao banco | Pública |
-| GET | `/ready` | Prontidão efetiva da agenda | Pública |
-| POST | `/auth/login` | Autenticar por e-mail/senha | Pública |
-| GET | `/auth/me` | Identidade autenticada | JWT |
-| POST | `/auth/colaboradores` | Provisionar conta de colaborador | JWT admin |
-| GET | `/colaboradores` | Listar cadastros | JWT admin |
-| POST | `/colaboradores` | Cadastrar colaborador | JWT admin |
-| GET | `/colaboradores/{colaborador_id}` | Consultar cadastro | JWT admin ou próprio colaborador |
-| GET | `/massoterapeutas` | Listar profissionais de referência | JWT admin/colaborador |
-| POST | `/massoterapeutas` | Cadastrar profissional | JWT admin |
-| GET | `/massoterapeutas/{massoterapeuta_id}` | Consultar profissional | JWT admin/colaborador |
-| GET | `/horarios` | Consultar vagas efetivas | JWT admin/colaborador |
-| POST | `/horarios` | Criar lote compatível com calendário | JWT admin; exige prontidão |
-| GET | `/horarios/{horario_id}` | Consultar vaga | JWT admin/colaborador |
-| POST | `/horarios/sincronizar` | Recuperar/sincronizar janela | JWT admin |
-| GET | `/horarios/bloqueios` | Listar exceções por período | JWT admin |
-| POST | `/horarios/bloqueios` | Bloquear dia/intervalo | JWT admin |
-| DELETE | `/horarios/bloqueios/{bloqueio_id}` | Inativar bloqueio | JWT admin |
-| GET | `/agendamentos` | Listar reservas | JWT admin |
-| POST | `/agendamentos` | Reservar vaga | JWT admin ou próprio colaborador; exige prontidão |
-| GET | `/agendamentos/me` | Listar reservas do vínculo autenticado | JWT admin/colaborador com vínculo |
-| GET | `/agendamentos/{agendamento_id}` | Consultar reserva | JWT admin ou proprietário |
-| PATCH | `/agendamentos/{agendamento_id}/status` | Cancelar, concluir ou registrar falta | JWT admin |
-| POST | `/agendamentos/{agendamento_id}/cancelar` | Cancelar sessão própria | JWT colaborador com vínculo ativo |
-| POST | `/graph/agendamentos` | Criar reserva via LangGraph | JWT admin ou próprio colaborador; exige prontidão |
-| POST | `/chat` | Orientar ou consultar/selecionar/confirmar reserva | JWT admin/colaborador; confirmação exige prontidão |
-| POST | `/agents/bem-estar` | Orientações gerais de massoterapia | JWT admin/colaborador |
-| GET | `/agenda/atendimentos` | Agenda agregada para profissionais | `X-Agenda-Key`; sem JWT |
+Os endpoints REST e do grafo verificam quem pode reservar para o vínculo indicado. A criação termina em `criar_agendamento_transacional`. Na rota de cancelamento próprio, o servidor obtém o vínculo pelo JWT, confere a propriedade e usa `atualizar_status_agendamento`. O POST de cancelamento recebe apenas o UUID no caminho e retorna `AgendamentoResponse` com `status: CANCELADO` em HTTP 200.
 
-O FastAPI disponibiliza também `/docs`, `/redoc` e `/openapi.json`. O Swagger é a referência para campos e respostas tipadas.
+### Recepção e agendamento
 
-Os 27 endpoints da base mantêm contratos e schemas OpenAPI. As duas novas rotas exigem JWT e mensagens não vazias de até 1000 caracteres. Exemplos completos e respostas estão no [roteiro dos agentes](database/README_bem_estar.md#demonstracao-no-swagger).
-
-`GET /horarios` aceita `disponivel`, `data`, `data_inicio`, `data_fim` e o filtro legado `massoterapeuta_id`. `disponivel=false` significa indisponibilidade efetiva, que também pode resultar de bloqueio, calendário ou horário passado, não apenas de ocupação.
-
-Bloqueios exigem `data_inicio` e `data_fim` na consulta, com até 31 dias inclusivos. A leitura dos profissionais aceita essas datas opcionalmente (padrão: hoje), sempre dentro da janela atual e com no máximo 310 intervalos agregados.
-
-### Exemplos para o Swagger
-
-Os UUIDs e textos abaixo são **ilustrativos**. Substitua IDs pelos registros do seu ambiente e nunca use as senhas de exemplo em operação real.
-
-Login:
-
-```json
-{"email": "colaborador@example.com", "senha": "<SENHA_DA_CONTA>"}
+```mermaid
+flowchart LR
+  Turno["Mensagem e sessão"] --> Guardas["Identificação de risco e interpretação"]
+  Guardas -->|"Saúde sensível"| Segura["Resposta segura"]
+  Guardas -->|"Bem-estar"| Bem["Agente de bem-estar"]
+  Guardas -->|"Agendamento"| Data{"Data suficiente?"}
+  Data -->|"Não"| Pedir["Pedir informação"]
+  Data -->|"Sim"| Consultar["Consultar vagas reais"]
+  Consultar --> Opcoes["Oferecer até cinco opções"]
+  Opcoes --> Escolha["Selecionar e confirmar no chat"]
+  Escolha --> Grafo["LangGraph com horário definido"]
+  Grafo --> RPC["RPC de criação com validação transacional"]
+  RPC --> Estado["Reserva confirmada ou conflito"]
 ```
 
-Execute `POST /auth/login` e cole somente o `access_token` em **Authorize → HTTPBearer**; o Swagger adiciona `Bearer`.
+A recepção combina reconhecimento local, classificação complementar via Gemini e fallback determinístico. O fluxo atual consulta para **hoje**, **amanhã** ou uma **data explícita** em formatos como `DD/MM/AAAA` e `AAAA-MM-DD`. O extrator e o resolvedor reconhecem dias da semana, mas o orquestrador pede uma data suficiente antes de consultar. Use uma data explícita quando o dia da semana sozinho não completar o contexto. Quando há hora ou período reconhecidos, a busca filtra as vagas daquele dia.
 
-Provisionamento administrativo em `POST /auth/colaboradores`:
+O `session_id` é um UUID associado ao solicitante autenticado e ao colaborador da conversa. A sessão fica em memória do processo, com limite de mil contextos e TTL de inatividade de 30 minutos por padrão. Expiração reinicia o contexto. Reinício do processo pode exigir uma nova conversa. O servidor rejeita IDs de outro usuário e mudança de colaborador em uma sessão existente. Recusar a seleção em andamento descarta a escolha pendente. Reservas confirmadas são canceladas pela API direta ou por um administrador.
 
-```json
-{
-  "colaborador_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-  "senha": "<SENHA_FORTE_COM_12_OU_MAIS_CARACTERES>"
-}
-```
+### Agente de bem-estar
 
-Consulte `GET /horarios?disponivel=true` e reserve em `POST /agendamentos`:
+O agente oferece orientações gerais de pré e pós-massagem, ergonomia, hidratação, descanso, relaxamento e bem-estar geral. Sinais de alerta, pedidos fora do limite profissional e assuntos fora do escopo recebem respostas adequadas à categoria, com encaminhamento quando aplicável. O serviço complementa orientação geral e não substitui avaliação, diagnóstico ou prescrição por profissional habilitado.
 
-```json
-{
-  "colaborador_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-  "horario_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-}
-```
-
-Para `POST /graph/agendamentos`, envie os mesmos IDs ou uma solicitação textual:
-
-```json
-{
-  "colaborador_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-  "mensagem": "Quero massagem amanhã de manhã."
-}
-```
-
-Na `main`, `colaborador_id` é obrigatório nos dois caminhos do grafo. Se `horario_id` estiver presente, a interpretação é dispensada. Não acrescente `massoterapeuta_id` a esses corpos.
-
-Cancelamento administrativo, **com JWT admin**, em `PATCH /agendamentos/{agendamento_id}/status`:
-
-```json
-{"status": "CANCELADO"}
-```
-
-Bloqueio de dia inteiro em `POST /horarios/bloqueios`:
-
-```json
-{
-  "chave_idempotencia": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
-  "data": "2026-12-01",
-  "motivo": "Sem atendimento institucional"
-}
-```
-
-Adapte a data à necessidade real. Para bloquear parte do dia, acrescente `hora_inicio` e `hora_fim`, por exemplo `"09:40"` e `"10:10"`. Não inclua dados pessoais no motivo.
-
-Criação retorna 201; repetição idempotente de disponibilidade retorna 200; alteração/repetição de status retorna 200; inativação de bloqueio retorna 204. Erros usuais: 401 (credenciais), 403 (escopo), 404 (não encontrado, inclusive reserva alheia), 409 (conflito de negócio), 422 (entrada inválida), 502 (resposta/falha do LLM) e 503 (configuração, infraestrutura ou prontidão). Erros inesperados podem retornar 500. Nem todos os endpoints compartilham o mesmo envelope: REST utiliza `detail`; erros tratados do grafo utilizam `sucesso`, `mensagem`, `erro` e sugestões opcionais.
-
-## Autenticação e segurança
-
-### Contas e autorização
-
-O login é próprio do backend, não uma sessão Supabase Auth. Senhas são armazenadas como hash Argon2 pelo `PasswordHash.recommended()` do pwdlib, nunca em texto puro. O JWT exige `sub` UUID, `exp` inteiro e `role` válida; assinatura e expiração são verificadas.
-
-Cada requisição autenticada consulta novamente o usuário ativo no banco. Para colaborador, também verifica vínculo válido e cadastro ativo. A role atual do banco prevalece para autorização. Administradores podem autenticar sem vínculo; `/agendamentos/me` exige vínculo mesmo para admin.
-
-Somente admin provisiona contas para colaboradores existentes e ativos. O serviço usa o e-mail cadastrado, fixa a role `colaborador` e exige senha de 12 a 256 caracteres. O contrato não aceita escolha de e-mail, role ou atividade. Constraints e verificações impedem contas duplicadas por vínculo/e-mail, inclusive sob concorrência.
-
-Não há cadastro público, endpoint de criação de admin, recuperação de senha ou refresh token. O primeiro administrador e a recuperação de acesso exigem procedimento manual controlado pelo operador, com o mesmo hash do backend. Não use senhas literais em comandos salvos no histórico. Respostas públicas de usuário não incluem o hash.
-
-Um colaborador não pode reservar para outro: a API confronta `colaborador_id` com o vínculo autenticado antes de chamar services/grafo. A consulta de reserva alheia retorna 404. A atualização de status permanece administrativa na versão publicada.
-
-### Supabase e privilégios
-
-O cliente servidor usa `SUPABASE_URL` e `SUPABASE_SECRET_KEY`, com credencial que execute como **`service_role`**, exclusivamente no backend. Não utilize a chave `anon`, não envie essa credencial ao frontend e não substitua o token do SDK pelo JWT do usuário.
-
-As migrations aplicam REVOKEs explícitos, RLS e policies restritivas aos objetos privados da aplicação; `anon` e `authenticated` não devem acessar diretamente tabelas/RPCs privadas. `service_role` depende de `BYPASSRLS` e dos grants explícitos de tabela, coluna e execução. Ela não recebe autorização individual por colaborador: essa barreira permanece na API.
-
-As RPCs são **`SECURITY INVOKER`**. A migration 005 limita alterações aos objetos da aplicação, sem mudar memberships, ownership, privilégios padrão administrados pelo Supabase ou o event trigger `ensure_rls`. Objetos novos precisam receber ACLs/RLS na própria migration, como fazem 007 e 008; não há proteção automática universal de objetos futuros.
-
-CORS usa `ALLOWED_ORIGINS`; o padrão é `*`, com `allow_credentials=false`. Restrinja origens no ambiente publicado. CORS não substitui autenticação. A dependência legada `API_KEY` não é exigida nas rotas JWT publicadas.
-
-### Agenda dos massoterapeutas
-
-`GET /agenda/atendimentos` exige `X-Agenda-Key`, não login. O backend calcula SHA-256 da chave recebida e compara com `AGENDA_LEITURA_TOKEN_SHA256` usando `hmac.compare_digest`. Hash configurado precisa ter 64 caracteres hexadecimais; ausência/configuração inválida retorna 503, chave ausente/incorreta retorna 401.
-
-O retorno contém somente `data`, `hora_inicio`, `hora_fim`, `capacidade`, `agendados` e `disponiveis`. Não contém nome, matrícula, e-mail, IDs de colaborador/reserva ou motivos de bloqueio. A resposta usa `Cache-Control: no-store` e `Referrer-Policy: no-referrer`.
-
-Distribua uma chave aleatória forte (recomendação operacional: pelo menos 32 bytes) por canal privado e configure apenas seu hash no servidor. Use HTTPS e o header, nunca query string. A chave compartilhada não identifica leitores; vazamento exige rotação manual. Rate limiting no gateway é uma recomendação operacional, não uma funcionalidade implementada na aplicação.
-
-## Execução local
-
-### Pré-requisitos e instalação
-
-Use Python 3.12 para corresponder ao runtime do Blueprint, Git e um projeto Supabase de desenvolvimento com schema compatível. PostgreSQL local só é necessário para os testes reais opcionais.
-
-```powershell
-git clone https://github.com/RenataGusmao/bb-massoterapia-ai.git
-Set-Location bb-massoterapia-ai
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-Copy-Item .env.example .env
-```
-
-Ativar o ambiente é opcional ao usar o caminho completo do Python. No PowerShell, pode-se usar `.\.venv\Scripts\Activate.ps1`; em Linux/macOS, `source .venv/bin/activate`, `python -m pip install -r requirements.txt` e `cp .env.example .env`.
-
-### Variáveis de ambiente
-
-O [arquivo de exemplo](.env.example) foi alinhado aos módulos ativos, sem segredos. Copie e preencha as credenciais locais; campos vazios não provisionam serviços. A fonte efetiva é [app/core/config.py](app/core/config.py):
-
-| Variável | Uso e valor padrão |
-| --- | --- |
-| `SUPABASE_URL` | URL do projeto; necessária nas operações de banco |
-| `SUPABASE_SECRET_KEY` | Credencial servidor com autoridade de `service_role`; necessária nas operações de banco |
-| `JWT_SECRET_KEY` | Segredo obrigatório já na importação do aplicativo; sem padrão |
-| `JWT_ALGORITHM` | Algoritmo JWT; padrão `HS256` |
-| `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | Validade positiva em minutos; padrão `60` |
-| `GOOGLE_API_KEY` | Necessária para pedidos textuais no interpretador ativo |
-| `GEMINI_API_KEY` | Alias opcional; usado apenas quando `GOOGLE_API_KEY` não estiver definida |
-| `SESSION_TTL_MINUTES` | Expiração por inatividade do chat; inteiro positivo, padrão `30` |
-| `GEMINI_MODEL` | Modelo passado ao provedor; padrão do código `gemini-flash-latest` |
-| `ALLOWED_ORIGINS` | Origens CORS separadas por vírgula; padrão `*` |
-| `AGENDA_GERACAO_AUTOMATICA` | Worker habilitado quando valor é `true`; padrão `true` |
-| `AGENDA_CAPACIDADE` | Capacidade de lotes futuros; padrão `1`, sincronização aceita 1–500 |
-| `AGENDA_LEITURA_TOKEN_SHA256` | Hash hexadecimal da chave de leitura; necessário para esse endpoint |
-| `API_KEY` | Compatibilidade legada; não substitui JWT nem a chave da agenda |
-| `PORT` | Usada pelo comando de start do Render; não define a porta do comando local abaixo |
-
-No `.env` local, preencha valores privados e confirme estes ajustes:
-
-```dotenv
-JWT_ALGORITHM=HS256
-JWT_ACCESS_TOKEN_EXPIRE_MINUTES=60
-GEMINI_MODEL=gemini-flash-latest
-ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173
-AGENDA_GERACAO_AUTOMATICA=true
-AGENDA_CAPACIDADE=1
-```
-
-Acrescente `JWT_SECRET_KEY`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` e, se usar texto, `GOOGLE_API_KEY`. O modelo do `.env.example` sobrescreve o padrão acima: escolha explicitamente um identificador disponível para sua conta. A documentação não certifica a disponibilidade de um modelo no provedor.
-
-O fuso permanece `America/Sao_Paulo`. O classificador e o interpretador usam o mesmo cliente Gemini lazy, timeout de 30 segundos e `max_retries=2`. O limiar de confiança da classificação opcional é 0,60. Não foram incorporados aliases globais de configuração nem fallback para modelos fixos do ZIP.
-
-O bem-estar compartilha esse cliente/configuração e limita cada geração a 700
-tokens de saída, sem alterar parâmetros dos outros agentes. Não há nova variável
-obrigatória. Sem chave/provedor disponível, continua respondendo pelo fallback
-seguro, não por geração contextualizada.
-
-Use valores fortes e distintos por ambiente; não imprima nem compartilhe tokens e senhas. `.env`, ambientes virtuais, logs e caches estão ignorados pelo Git. Não guarde dumps ou exportações com dados pessoais no repositório.
-
-### Banco e inicialização
-
-Prepare **somente o banco de desenvolvimento**, seguindo a [sequência de migrations](#banco-de-dados-e-migrations). A API não instala migrations nem provisiona o primeiro admin automaticamente. Com o worker habilitado, iniciar o servidor escreve calendário/disponibilidades no banco configurado: não aponte um ambiente local inadvertidamente para produção.
-
-```powershell
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
-
-Em Linux/macOS, com o ambiente ativo, use `python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000`.
-
-Abra [Swagger local](http://127.0.0.1:8000/docs). `GET /health` deve retornar `{"status":"ok"}`; `GET /health/db` testa uma consulta a colaboradores; aguarde `GET /ready` retornar `{"status":"ready"}` antes de reservar. Falta de configuração ou RPCs impede prontidão, mesmo que o processo esteja saudável.
+Guardrails locais antecedem o provedor para casos reconhecidos. A saída do Gemini é validada por schema, categorias e filtros de segurança. Indisponibilidade, timeout ou saída inadequada acionam fallback determinístico. A chamada contextual limita a saída a 700 tokens. `/agents/bem-estar` aceita uma mensagem por chamada e retorna `categoria`, `permitido`, `mensagem` e `encaminhamento`. Os detalhes de funcionamento e os resultados históricos de integração estão no [guia de bem-estar](database/README_bem_estar.md).
 
 ## Banco de dados e migrations
 
-O schema usado pelo SDK é `public`. Os objetos centrais são `usuarios`, `colaboradores`, `massoterapeutas`, `disponibilidades`, `horarios_disponiveis`, `agendamentos`, `calendario_atendimento` e `bloqueios_agenda`. A view `vagas_agenda` calcula a disponibilidade efetiva. `usuarios_agenda_lotes` permanece apenas como estrutura histórica, sem grants ao backend após a 006.
+O banco usa o schema `public`. A view `vagas_agenda` calcula disponibilidade efetiva por calendário, bloqueios, horário e ocupação. O diagrama mostra chaves e vínculos físicos relevantes. Calendário e bloqueios se relacionam com a agenda pela lógica de data e intervalo nas consultas.
+
+```mermaid
+erDiagram
+    COLABORADORES o|--o| USUARIOS : "vincula conta"
+    COLABORADORES ||--o{ AGENDAMENTOS : "realiza"
+    DISPONIBILIDADES ||--o{ HORARIOS_DISPONIVEIS : "agrupa vagas"
+    HORARIOS_DISPONIVEIS ||--o{ AGENDAMENTOS : "mantém histórico"
+    MASSOTERAPEUTAS o|--o{ DISPONIBILIDADES : "referência opcional"
+    MASSOTERAPEUTAS o|--o{ HORARIOS_DISPONIVEIS : "referência opcional"
+    MASSOTERAPEUTAS o|--o{ AGENDAMENTOS : "referência opcional"
+    USUARIOS ||--o{ USUARIOS_AGENDA_LOTES : "vínculo legado"
+    DISPONIBILIDADES ||--o{ USUARIOS_AGENDA_LOTES : "lote legado"
+
+    COLABORADORES {
+      uuid id PK
+    }
+    USUARIOS {
+      uuid id PK
+      uuid colaborador_id FK, UK
+    }
+    MASSOTERAPEUTAS {
+      uuid id PK
+    }
+    DISPONIBILIDADES {
+      uuid id PK
+      uuid massoterapeuta_id FK
+      uuid chave_idempotencia
+    }
+    HORARIOS_DISPONIVEIS {
+      uuid id PK
+      uuid disponibilidade_id FK
+      uuid massoterapeuta_id FK
+      int numero_vaga
+    }
+    AGENDAMENTOS {
+      uuid id PK
+      uuid colaborador_id FK
+      uuid horario_id FK
+      uuid massoterapeuta_id FK
+      varchar status
+    }
+    CALENDARIO_ATENDIMENTO {
+      date data PK
+      boolean feriado
+    }
+    BLOQUEIOS_AGENDA {
+      uuid id PK
+      date data
+      boolean ativo
+    }
+    USUARIOS_AGENDA_LOTES {
+      uuid usuario_id PK, FK
+      uuid disponibilidade_id PK, FK
+    }
+```
+
+A migration 006 desativou o acesso da terceirizada e restringiu o acesso às estruturas legadas. As funções PostgreSQL centralizam a reserva, a atualização de status, a criação de disponibilidade, os bloqueios, a geração e a prontidão. O contexto conversacional fica em memória e as reservas confirmadas ficam em `agendamentos`.
 
 | Migration | Finalidade |
 | --- | --- |
 | [001](database/migrations/001_usuarios_colaborador_vinculo.sql) | Exigir vínculo para usuário colaborador e validar contas preexistentes |
 | [002](database/migrations/002_agendamentos_transacionais.sql) | Reserva/status transacionais, unicidade parcial e exclusão do intervalo de 15 dias com `btree_gist` |
 | [003](database/migrations/003_disponibilidade_sem_profissional.sql) | Lotes/capacidade, migração do legado, profissional opcional e criação idempotente de disponibilidade |
-| [004](database/migrations/004_acesso_terceirizada.sql) | Etapa histórica de acesso institucional, necessária no encadeamento de upgrade; retirada pela 006 |
+| [004](database/migrations/004_acesso_terceirizada.sql) | Etapa histórica de acesso institucional, necessária no encadeamento de upgrade. Retirada pela 006 |
 | [005](database/migrations/005_seguranca_permissoes.sql) | ACLs privadas, grants explícitos, RLS e restrição de colunas/execução |
 | [006](database/migrations/006_remover_terceirizada.sql) | Inativar contas legadas da terceirizada sem apagá-las, impedir novas/reativação e remover suas RPCs |
 | [007](database/migrations/007_agenda_automatica.sql) | Calendário, bloqueios, geração, leitura agregada, view efetiva, triggers e ordenação de locks |
 | [008](database/migrations/008_prontidao_agenda.sql) | Verificação de calendário/cobertura real para prontidão operacional |
 
-Banco **novo e vazio**: [schema.sql](database/schema.sql) → [auth_schema.sql](database/auth_schema.sql) → 001 → 002 → 003 → 004 → 005 → 006 → 007 → 008.
+Em um banco **novo e vazio**, siga a sequência [schema.sql](database/schema.sql) → [auth_schema.sql](database/auth_schema.sql) → 001 → 002 → 003 → 004 → 005 → 006 → 007 → 008.
 
-Banco **existente**: inventarie o que já foi aplicado e execute apenas as etapas pendentes, na ordem. Se estiver atualizado até 005, o próximo conjunto é 006 → 007 → 008. Não reaplique scripts iniciais, a 002 após a 003 ou a 005 após a 006: definições antigas podem substituir regras atuais ou depender de RPCs removidas. [rpc_agendamentos.sql](database/rpc_agendamentos.sql) não é um passo adicional de instalação após as migrations.
+Para um banco **existente**, inventarie o que já foi aplicado e execute apenas as etapas pendentes, na ordem. Se estiver atualizado até 005, o próximo conjunto é 006 → 007 → 008. Não reaplique scripts iniciais, a 002 após a 003 ou a 005 após a 006: definições antigas podem substituir regras atuais ou depender de RPCs removidas. [rpc_agendamentos.sql](database/rpc_agendamentos.sql) não é um passo adicional de instalação após as migrations.
 
-São necessários PostgreSQL 15 ou superior para a view `security_invoker`, autoridade sobre os objetos da aplicação, criação dos objetos/extensões requeridos e `service_role` com privilégios adequados. O schema inicial declara `pgcrypto` e `btree_gist`; a 002 utiliza `btree_gist`. A 007 não exige `pg_cron` nem nova extensão.
+São necessários PostgreSQL 15 ou superior para a view `security_invoker`, autoridade sobre os objetos da aplicação, criação dos objetos/extensões requeridos e `service_role` com privilégios adequados. O schema inicial declara `pgcrypto` e `btree_gist`. A 002 utiliza `btree_gist`. A 007 não exige `pg_cron` nem nova extensão.
 
-Antes de atualizar, execute manualmente os diagnósticos apropriados em ambiente controlado e revise o resultado. Cada migration tem sua própria transação: falhar em uma não desfaz as já confirmadas. Corrija conflitos existentes por decisão operacional, sem apagar histórico para contornar constraints.
+Antes de atualizar, execute manualmente os diagnósticos apropriados em ambiente controlado e revise o resultado. Cada migration tem sua própria transação. Uma falha preserva as etapas já confirmadas. Corrija conflitos existentes por decisão operacional, sem apagar histórico para contornar constraints.
 
 A versão de código que exige prontidão depende da 008. Não publique/inicie essa versão em banco incompleto. Consulte o [guia da agenda](database/README_agenda_automatica.md) para isolamento, preflight e recuperação.
 
-## LangGraph e inteligência artificial
+## Endpoints
 
-O fluxo ativo está em [app/graphs/agendamento](app/graphs/agendamento/graph.py). Não é um chatbot genérico nem um agente autorizado a executar SQL livremente.
+### Operação e diagnóstico
 
-1. `receber_solicitacao` inicializa o estado.
-2. `interpretar_solicitacao` repassa IDs estruturados ou chama o interpretador textual.
-3. `validar_entidades` verifica colaborador, vaga e vínculo profissional legado, quando existir.
-4. `validar_intervalo` faz a pré-validação dos 15 dias.
-5. `executar_agendamento` chama o mesmo service/RPC do fluxo REST.
-6. Nós de resposta encerram o grafo com sucesso ou erro; arestas condicionais interrompem caminhos inválidos.
+| Método | Endpoint | Descrição | Autenticação | Perfil autorizado |
+| --- | --- | --- | --- | --- |
+| GET | `/` | Identificação da API | Pública | — |
+| GET | `/health` | Saúde básica do processo | Pública | — |
+| GET | `/health/db` | Consulta simples ao banco | Pública | — |
+| GET | `/ready` | Prontidão efetiva da agenda | Pública | — |
 
-**Parte LLM:** o interpretador consulta vagas reais, agrupa vagas equivalentes e envia até 40 grupos ao Gemini com datas/dias da semana, horários, contagens e mensagem do solicitante. O modelo propõe um ID ou até três sugestões. Não escolhe profissional.
+### Autenticação e contas
 
-**Parte determinística:** parsing do JSON, conferência de IDs/sugestões contra os registros consultados, autenticação, ownership, prontidão e regras transacionais. A IA não consegue autorizar uma reserva inválida apenas por retornar um ID; o banco revalida a disponibilidade no momento da escrita.
+| Método | Endpoint | Descrição | Autenticação | Perfil autorizado |
+| --- | --- | --- | --- | --- |
+| POST | `/auth/login` | Autenticar por e-mail/senha | Pública | — |
+| GET | `/auth/me` | Identidade autenticada | Bearer JWT | `admin` e `colaborador` |
+| POST | `/auth/colaboradores` | Provisionar conta de colaborador | Bearer JWT | admin |
 
-O cliente usa `GOOGLE_API_KEY`, `GEMINI_MODEL`, temperatura zero, timeout de 30 segundos e `max_retries=2`. Pedidos estruturados não precisam de chave Gemini. Sem vaga/interpretação suficiente, o grafo retorna erro com sugestões quando disponíveis, em vez de reservar uma vaga inventada.
+### Colaboradores e massoterapeutas
 
-Limites do grafo: apenas criação, sem cancelamento textual ou remarcação nesta entrega. O chat adiciona contexto temporário de seleção, mas não altera esse grafo. O limite de grupos pode não mostrar toda a janela ao modelo. Mensagens não reconhecidas podem ir ao classificador externo: evite dados pessoais ou informações de saúde desnecessárias. Pedidos clínicos reconhecidos recebem resposta fixa antes de qualquer LLM. Falhas de rede, quota, configuração e formato usam fallback determinístico na recepção, nunca autorização para ignorar regras.
+| Método | Endpoint | Descrição | Autenticação | Perfil autorizado |
+| --- | --- | --- | --- | --- |
+| GET | `/colaboradores` | Listar cadastros | Bearer JWT | admin |
+| POST | `/colaboradores` | Cadastrar colaborador | Bearer JWT | admin |
+| GET | `/colaboradores/{colaborador_id}` | Consultar cadastro | Bearer JWT | admin ou próprio colaborador |
+| GET | `/massoterapeutas` | Listar profissionais de referência | Bearer JWT | admin/colaborador |
+| POST | `/massoterapeutas` | Cadastrar profissional | Bearer JWT | admin |
+| GET | `/massoterapeutas/{massoterapeuta_id}` | Consultar profissional | Bearer JWT | admin/colaborador |
 
-## Testes e qualidade
+### Horários, bloqueios e leitura operacional
 
-| Grupo | Cobertura e limites |
+| Método | Endpoint | Descrição | Autenticação | Perfil autorizado |
+| --- | --- | --- | --- | --- |
+| GET | `/horarios` | Consultar vagas efetivas | Bearer JWT | admin/colaborador |
+| POST | `/horarios` | Criar lote compatível com calendário | Bearer JWT | admin com agenda pronta |
+| GET | `/horarios/{horario_id}` | Consultar vaga | Bearer JWT | admin/colaborador |
+| POST | `/horarios/sincronizar` | Recuperar/sincronizar janela | Bearer JWT | admin |
+| GET | `/horarios/bloqueios` | Listar exceções por período | Bearer JWT | admin |
+| POST | `/horarios/bloqueios` | Bloquear dia/intervalo | Bearer JWT | admin |
+| DELETE | `/horarios/bloqueios/{bloqueio_id}` | Inativar bloqueio | Bearer JWT | admin |
+| GET | `/agenda/atendimentos` | Agenda agregada para profissionais | `X-Agenda-Key` | Leitor operacional |
+
+### Agendamentos
+
+| Método | Endpoint | Descrição | Autenticação | Perfil autorizado |
+| --- | --- | --- | --- | --- |
+| GET | `/agendamentos` | Listar reservas | Bearer JWT | admin |
+| POST | `/agendamentos` | Reservar vaga | Bearer JWT | admin ou próprio colaborador. exige prontidão |
+| GET | `/agendamentos/me` | Listar reservas do vínculo autenticado | Bearer JWT | admin/colaborador com vínculo |
+| GET | `/agendamentos/{agendamento_id}` | Consultar reserva | Bearer JWT | admin ou proprietário |
+| PATCH | `/agendamentos/{agendamento_id}/status` | Cancelar, concluir ou registrar falta | Bearer JWT | admin |
+| POST | `/agendamentos/{agendamento_id}/cancelar` | Cancelar sessão própria | Bearer JWT | colaborador com vínculo ativo |
+| POST | `/graph/agendamentos` | Criar reserva via LangGraph | Bearer JWT | admin ou próprio colaborador. exige prontidão |
+
+### Agentes
+
+| Método | Endpoint | Descrição | Autenticação | Perfil autorizado |
+| --- | --- | --- | --- | --- |
+| POST | `/chat` | Orientar ou consultar/selecionar/confirmar reserva | Bearer JWT | admin/colaborador (confirmação exige prontidão) |
+| POST | `/agents/bem-estar` | Orientações gerais de massoterapia | Bearer JWT | admin/colaborador |
+
+O FastAPI também serve Swagger e OpenAPI, além de `GET /redoc` e do redirecionamento interno `/docs/oauth2-redirect`. Os arquivos legados de recepção e confirmação em `app/api/routes/` que não constam de `app/api/router.py` ficam fora da superfície publicada.
+
+`GET /horarios` aceita `disponivel`, `data`, `data_inicio`, `data_fim` e o filtro legado `massoterapeuta_id`. O filtro `disponivel=false` inclui vagas efetivamente indisponíveis por ocupação, calendário, bloqueio ou horário já iniciado. A consulta de bloqueios exige datas inicial e final e aceita até 31 dias inclusivos. A agenda operacional aceita as datas opcionalmente, dentro da janela vigente, com até 310 intervalos.
+
+## Exemplos da API
+
+Use um ambiente de testes para qualquer escrita. Os valores em maiúsculas representam credenciais ou IDs obtidos nesse ambiente. Os exemplos usam cURL em Bash, incluindo Git Bash no Windows.
+
+```bash
+BASE='http://127.0.0.1:8000'
+curl -sS "$BASE/health"
+curl -sS "$BASE/health/db"
+curl -sS "$BASE/ready"
+
+curl -sS -X POST "$BASE/auth/login" -H 'Content-Type: application/json' \
+  -d '{"email":"colaborador@example.com","senha":"SENHA_DA_CONTA_DE_TESTE"}'
+```
+
+O login retorna `{"access_token":"JWT_DE_TESTE","token_type":"bearer"}`. Defina `TOKEN` em uma sessão de terminal privada. Obtenha o `colaborador_id` em `/auth/me` e o `horario_id` na lista de vagas antes de criar uma reserva.
+
+```bash
+curl -sS "$BASE/auth/me" -H "Authorization: Bearer $TOKEN"
+curl -sS "$BASE/horarios?disponivel=true" -H "Authorization: Bearer $TOKEN"
+curl -sS -X POST "$BASE/agendamentos" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d "{\"colaborador_id\":\"$COLABORADOR_ID\",\"horario_id\":\"$HORARIO_ID\"}"
+curl -sS "$BASE/agendamentos/me" -H "Authorization: Bearer $TOKEN"
+curl -sS -X POST "$BASE/agendamentos/$AGENDAMENTO_ID/cancelar" -H "Authorization: Bearer $TOKEN"
+```
+
+A reserva retorna HTTP 201. A consulta e o cancelamento usam o mesmo formato de registro. Exemplo fictício de retorno após cancelar.
+
+```json
+{
+  "id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+  "colaborador_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "massoterapeuta_id": null,
+  "horario_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "data_agendamento": "2026-12-08",
+  "hora_inicio": "09:40:00",
+  "hora_fim": "10:10:00",
+  "status": "CANCELADO",
+  "criado_em": "2026-12-03T13:00:00Z",
+  "atualizado_em": "2026-12-03T14:00:00Z"
+}
+```
+
+No chat, copie o `session_id` retornado e escolha uma opção existente. Somente confirme depois da seleção. O agente de bem-estar recebe uma mensagem independente.
+
+```bash
+curl -sS -X POST "$BASE/chat" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"mensagem":"Quero massagem amanhã de manhã."}'
+curl -sS -X POST "$BASE/chat" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d "{\"session_id\":\"$SESSION_ID\",\"mensagem\":\"opção 1\"}"
+curl -sS -X POST "$BASE/chat" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d "{\"session_id\":\"$SESSION_ID\",\"mensagem\":\"confirmo\"}"
+curl -sS -X POST "$BASE/agents/bem-estar" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"mensagem":"Gostaria de orientações gerais sobre ergonomia."}'
+```
+
+A resposta do chat inclui `session_id`, `status`, `opcoes` e `agendamento` quando aplicável. Uma confirmação da reserva retorna HTTP 201. Em um conflito tratado pelo chat, consuma o `ChatResponse` de HTTP 409 e verifique o estado da conversa. Para um pedido sensível reconhecido, o bem-estar pode responder com `permitido: false` e encaminhamento em HTTP 200.
+
+Exemplo ilustrativo de resposta do agente de bem-estar, com os campos do contrato.
+
+```json
+{
+  "categoria": "ERGONOMIA",
+  "permitido": true,
+  "mensagem": "Faça pausas regulares e ajuste a altura da tela para uma postura confortável.",
+  "encaminhamento": null
+}
+```
+
+### Operações administrativas
+
+```bash
+curl -sS -X POST "$BASE/colaboradores" -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"nome":"Colaborador de Teste","email":"colaborador@example.com","matricula":"TESTE001"}'
+
+curl -sS -X POST "$BASE/auth/colaboradores" -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d "{\"colaborador_id\":\"$COLABORADOR_ID\",\"senha\":\"SENHA_DE_TESTE_COM_12_CARACTERES_OU_MAIS\"}"
+
+curl -sS -X PATCH "$BASE/agendamentos/$AGENDAMENTO_ID/status" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"status":"CANCELADO"}'
+
+curl -sS -X POST "$BASE/horarios/bloqueios" -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d "{\"chave_idempotencia\":\"$UUID_DA_OPERACAO\",\"data\":\"$DIA_ISO\",\"motivo\":\"Bloqueio de teste\"}"
+```
+
+`DIA_ISO` usa `AAAA-MM-DD`. Um bloqueio sem horários age sobre o dia inteiro. Para limitar o bloqueio, envie `hora_inicio` e `hora_fim` em hora local. Ao criar um lote por `POST /horarios`, envie `chave_idempotencia`, `data`, `hora_inicio`, `hora_fim` e, se necessário, `capacidade`. A chave está no JSON. Criação de lote retorna 201 e repetição idempotente retorna 200. Inativação de bloqueio retorna 204.
+
+| HTTP | Quando tratar |
 | --- | --- |
-| Auth/contas | Login, claims JWT, vínculo ativo, hash inválido, provisionamento e ownership |
-| API/services/repositories | Contratos, erros, validações e permissões com infraestrutura simulada |
-| Agenda/prontidão | Feriados, bloqueios, reinicialização, recuperação e cobertura; mocks não provam transações |
-| Interpretador/grafo | Parsing, IDs inventados, sugestões, nós e respostas com LLM simulado |
-| PostgreSQL real | Constraints, rollback, capacidade, histórico, RLS/grants e concorrência entre conexões |
-| Gemini real opt-in | Interpretação externa, com agenda de teste simulada; exige credencial/quota e não prova o Supabase real |
+| 401, 403 | Credenciais inválidas/expiradas ou operação fora do perfil/vínculo |
+| 404 | Registro inexistente. A consulta e o cancelamento próprio também usam 404 para reserva alheia |
+| 409 | Vaga ocupada, intervalo mínimo, transição incompatível ou concorrência |
+| 422 | Corpo, parâmetro ou formato inválido |
+| 502 | Falha de resposta do provedor nos caminhos do grafo que a declaram |
+| 503 | Configuração ausente, indisponibilidade ou agenda ainda sem prontidão |
+| 500 | Erro interno tratado sem expor diagnóstico ao cliente |
 
-Execução padrão:
+Respostas REST de erro normalmente usam `detail`. O grafo retorna `sucesso`, `mensagem`, `erro` e, quando disponíveis, sugestões. O chat diferencia falhas HTTP com `detail` de conflitos do fluxo com `ChatResponse`.
 
-```powershell
-.\.venv\Scripts\python.exe -m pytest -q -rs
-```
+## Execução local
 
-Na revisão documental desta base, em **22/10/2026**, a execução sem opt-in PostgreSQL/Gemini terminou com **251 testes aprovados, 15 skips e 4 warnings**. Os skips correspondem a **12 casos Gemini** e **3 módulos PostgreSQL** ignorados na coleta por ausência de configuração. Não equivalem a 15 cenários PostgreSQL aprovados. Os warnings são uma depreciação do TestClient/AnyIO e três avisos da marca `live` não registrada.
+Use Git, Python 3.12 e um **projeto Supabase de desenvolvimento**. O Blueprint fixa Python 3.12.5. Uma chave Gemini habilita interpretação e geração contextual. O caminho direto funciona sem ela.
 
-Nesta revisão não foram executados testes PostgreSQL reais nem chamadas Gemini. Os 480 aprovados da branch de cancelamento não descrevem a `main` e não são usados como resultado desta versão.
-
-Na integração de bem-estar de **26/11/2026**, a base `578f4df` foi revalidada
-com 251 testes aprovados. Após a integração, foram **320 aprovados, zero
-reprovados, 15 skips e 4 warnings**, em ambiente virtual novo com
-`pip check` aprovado. São 69 casos novos, sem alterar os testes anteriores.
-Os skips continuam sendo 12 casos Gemini e três módulos PostgreSQL sem
-infraestrutura/opt-in; transações reais e chamadas externas não foram
-reexecutadas nem declaradas aprovadas nesta entrega.
-
-Na revisão contextual, a suíte terminou com **388 aprovados, zero falhas,
-15 skips e 4 warnings**: 68 cenários novos validam geração simulada, contextos
-distintos, categorias semânticas, saídas inseguras e falhas de provedor.
-Os 29 endpoints e todos os schemas OpenAPI da branch permaneceram idênticos.
-Houve validação controlada separada com o Gemini real, sem dados pessoais,
-acesso ao Supabase ou habilitação da agenda. Foram observadas respostas
-contextuais para os dois pedidos de benefícios, além de saídas recusadas durante
-a revisão; consulte os resultados e limites no guia técnico.
-
-### PostgreSQL local real
-
-Instale as dependências opcionais:
+### Windows PowerShell
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-postgres-test.txt
-$env:TEST_POSTGRES_DSN="host=127.0.0.1 port=5432 dbname=bb_massoterapia_test user=USUARIO_TESTE password=SENHA_TESTE"
-$env:TEST_POSTGRES_ALLOW_SCHEMA_SETUP="1"
-.\.venv\Scripts\python.exe -m pytest tests/test_postgres_agendamentos.py tests/test_postgres_seguranca.py tests/test_postgres_agenda_automatica.py -q -rs
+git clone https://github.com/RenataGusmao/bb-massoterapia-ai.git
+Set-Location bb-massoterapia-ai
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
 ```
 
-Os valores são placeholders de um ambiente descartável. Use cluster local exclusivo, banco vazio com nome `bb_massoterapia_test*`, conexão loopback e operador com autoridade para criar roles/extensões de teste. As roles `anon`, `authenticated` e `service_role` não podem existir previamente no cluster; as fixtures criam e removem objetos/roles. **Nunca configure esse DSN para Supabase, produção ou cluster compartilhado.**
+Se a política do PowerShell impedir ativação, use `.\.venv\Scripts\python.exe` no lugar de `python`.
 
-Há testes de geração versus criação manual/reserva, bloqueio versus reserva/criação manual e dois geradores, com repetição e inspeção de espera por locks. Testes históricos de 001–005 preservam o cenário de upgrade, inclusive nomes da terceirizada; não indicam que o perfil foi republicado. O módulo da agenda automática testa 006–008.
+### Linux ou macOS
+
+```bash
+git clone https://github.com/RenataGusmao/bb-massoterapia-ai.git
+cd bb-massoterapia-ai
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp .env.example .env
+```
+
+### Configuração e inicialização
+
+1. Prepare o Supabase de desenvolvimento pela sequência em [Banco de dados e migrations](#banco-de-dados-e-migrations).
+2. Configure endereço e credencial de servidor do Supabase e preencha o segredo JWT no seu `.env`. Só preencha a chave Gemini se for testar os fluxos com o provedor.
+3. Para um banco vazio, o operador provisiona o primeiro administrador por procedimento controlado. Use o hash produzido por `app.core.security.gerar_hash_senha` na coluna `usuarios.senha_hash` de uma conta com `role='admin'`. A API permite ao administrador cadastrar e provisionar colaboradores depois do primeiro login.
+4. Inicie o serviço com o ambiente virtual ativo.
+
+```bash
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Para provisionar o primeiro administrador em desenvolvimento, gere o hash sem colocar a senha no comando e use o resultado como valor de `senha_hash` no banco local de desenvolvimento.
+
+```bash
+python -c "from getpass import getpass; from app.core.security import gerar_hash_senha; print(gerar_hash_senha(getpass('Senha do administrador de teste: ')))"
+```
+
+```sql
+INSERT INTO public.usuarios (email, senha_hash, role, ativo)
+VALUES ('admin@example.com', '<HASH_ARGON2_GERADO_LOCALMENTE>', 'admin', true);
+```
+
+Abra o [Swagger local](http://127.0.0.1:8000/docs). Com o worker habilitado, a inicialização escreve calendário e disponibilidade no banco configurado. Use o endereço de desenvolvimento. `GET /health` precisa responder `{"status":"ok"}`. `GET /health/db` verifica acesso ao banco. Aguarde `GET /ready` retornar `{"status":"ready"}` antes de gravar reservas.
+
+### Variáveis de ambiente
+
+| Variável | Finalidade | Obrigatória | Exemplo ou padrão |
+| --- | --- | --- | --- |
+| `SUPABASE_URL` | Endereço do Supabase | Para operações de banco | `https://PROJETO_DE_TESTE.supabase.co` |
+| `SUPABASE_SECRET_KEY` | Credencial de servidor com os grants necessários | Para operações de banco | `CHAVE_SERVIDOR_DE_TESTE` |
+| `JWT_SECRET_KEY` | Segredo usado na emissão e validação | Sim, já na inicialização | `SEGREDO_LOCAL_GERADO` |
+| `JWT_ALGORITHM` | Algoritmo JWT | Opcional | `HS256` |
+| `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | Validade do JWT, inteiro positivo | Opcional | `60` |
+| `GOOGLE_API_KEY` | Chave Gemini prioritária | Para interpretação e geração via provedor | `CHAVE_GEMINI_DE_TESTE` |
+| `GEMINI_API_KEY` | Alias quando a variável prioritária está vazia | Opcional | `CHAVE_GEMINI_DE_TESTE` |
+| `GEMINI_MODEL` | Modelo solicitado ao provedor | Opcional | `gemini-flash-latest` |
+| `SESSION_TTL_MINUTES` | TTL por inatividade da conversa | Opcional | `30` |
+| `ALLOWED_ORIGINS` | Origens CORS separadas por vírgula | Opcional | `http://localhost:8081` para Expo Web. O código usa `*` quando a variável está ausente |
+| `AGENDA_GERACAO_AUTOMATICA` | Habilita o worker interno | Opcional | `true` |
+| `AGENDA_CAPACIDADE` | Capacidade de lotes novos | Opcional | `1`. A sincronização valida a faixa de 1 a 500 |
+| `AGENDA_LEITURA_TOKEN_SHA256` | Hash SHA-256 hexadecimal da chave de leitura | Para a agenda agregada | `HASH_DE_64_CARACTERES_HEXADECIMAIS` |
+| `API_KEY` | Configuração da dependência legada `X-API-Key` | Opcional | `CHAVE_LEGADA_DE_TESTE` |
+| `PORT` | Porta usada pelo comando de start do Render | Fornecida pela hospedagem | `8000` em um exemplo local |
+
+O código não declara uma variável de perfil de ambiente. Separe desenvolvimento, testes e produção pelas credenciais e URLs. O modelo disponível depende da conta no Gemini. O cliente configurado no servidor usa temperatura zero, timeout de 30 segundos e `max_retries=2`. [Arquivo de exemplo](.env.example) · [Configuração efetiva](app/core/config.py)
+
+## Segurança e privacidade
+
+- O JWT exige assinatura válida e claims `sub`, `exp` e `role`. A API consulta o usuário ativo e, para colaborador, valida o vínculo ativo. As dependências verificam o perfil na rota e a propriedade no recurso.
+- Senhas são armazenadas como hash Argon2. A validação de entrada remove os valores de senha dos erros e os schemas públicos omitem o hash. Guarde segredos em variáveis de servidor.
+- As migrations aplicam RLS, grants explícitos e restrições de execução das RPCs. A chave de servidor do Supabase fica no backend. A agenda agregada usa uma chave própria comparada ao hash configurado e não retorna identidade dos colaboradores.
+- Locks, constraints e idempotência evitam gravações duplicadas em operações críticas. O chat associa o contexto ao usuário e ao vínculo. Respostas de chat e bem-estar usam `Cache-Control: no-store`.
+- Em produção, use HTTPS entre o app e o Render. Restrinja as origens CORS Web conforme o ambiente. A API configura CORS sem credenciais de navegador.
+- Envie ao chat apenas o contexto necessário. Mensagens elegíveis podem ser processadas pelo Gemini. Guardrails e fallback reduzem risco e não equivalem a avaliação clínica ou certificação de conformidade.
+
+## Testes
+
+| Grupo | Cobertura |
+| --- | --- |
+| HTTP, autenticação e segurança | Contratos, JWT inválido ou expirado, vínculo ativo, permissões, propriedade e provisionamento |
+| Agenda e reservas | Intervalo mínimo, disponibilidade, prontidão, cancelamento próprio, reenvio e conflitos |
+| PostgreSQL local real | Migrations, concorrência sob locks, rollback, capacidade, idempotência, grants/RLS e integridade |
+| Recepção, grafo e bem-estar | Extração de datas, seleção, contexto, confirmação e fallback com provedor simulado |
+| Gemini real opcional | Chamadas externas de interpretação. Requer opt-in, credencial e quota |
+
+```bash
+python -m pytest -q -rs
+```
+
+A revisão de **3 de dezembro de 2026** executou a suíte do commit `d031bdc` em cópia isolada e com PostgreSQL 17.12 local descartável. Resultado de **595 aprovados e 12 ignorados**. Os 12 ignorados exigem Gemini real e permaneceram desativados. Houve 80 avisos do ambiente, incluindo depreciação do TestClient, marca `live` não registrada e comprimento da chave JWT usada nos testes. O teste não usou Supabase de produção.
+
+### PostgreSQL local opcional
+
+```powershell
+python -m pip install -r requirements-postgres-test.txt
+$env:TEST_POSTGRES_DSN = "host=127.0.0.1 port=5432 dbname=bb_massoterapia_test user=USUARIO_TESTE password=SENHA_TESTE"
+$env:TEST_POSTGRES_ALLOW_SCHEMA_SETUP = "1"
+python -m pytest -q -rs
+```
+
+Use cluster exclusivo em loopback e banco vazio com nome iniciado por `bb_massoterapia_test`. Os testes criam e removem objetos, incluindo as roles `anon`, `authenticated` e `service_role`, que devem estar ausentes no início. O arquivo [tests/conftest.py](tests/conftest.py) desliga a agenda automática e isola prontidão nos testes comuns.
 
 ### Gemini real opcional
 
-Com `GOOGLE_API_KEY` e modelo válidos no ambiente:
+Com uma chave de teste e modelo configurados localmente, habilite `RUN_LIVE_LLM=1` e execute `python -m pytest tests/test_interpretador_llm.py -k live -q -rs`. `LIVE_RUNS` ajusta o número de repetições e tem padrão 3. Desabilite o opt-in depois da verificação.
 
-```powershell
-$env:RUN_LIVE_LLM="1"
-$env:LIVE_RUNS="3"
-.\.venv\Scripts\python.exe -m pytest tests/test_interpretador_llm.py -k live -q -rs
-```
+## Demonstração no Swagger
 
-Esses testes fazem chamadas externas e podem consumir quota. Desative o opt-in após usá-lo. O `tests/conftest.py` desliga o worker automático e isola a prontidão nos testes comuns para não semear banco remoto.
+1. Em um ambiente de teste, confira `/health`, `/health/db` e `/ready`. Abra `/docs`.
+2. Faça `POST /auth/login` com um colaborador de teste. Em **Authorize**, cole o `access_token` no mecanismo **HTTPBearer**. Consulte `/auth/me` para conferir o vínculo.
+3. Consulte `GET /horarios?disponivel=true`. Envie `colaborador_id` e o UUID da vaga para `POST /agendamentos`. Confira HTTP 201 e o registro em `/agendamentos/me`.
+4. Tente reservar outra vaga dentro de 15 dias. Confira HTTP 409. Cancele a primeira reserva em `POST /agendamentos/{agendamento_id}/cancelar` e confirme `CANCELADO` no histórico. Reenvie para verificar o mesmo estado e, se a vaga ainda for elegível, confira seu retorno à lista.
+5. Em uma data elegível, use `/chat` para pedir uma sessão, escolher uma opção e confirmar. Reenvie o `session_id` a cada turno. Use outra conta ou uma data a pelo menos 15 dias de qualquer sessão válida para demonstrar uma confirmação após o teste anterior.
+6. Use `/agents/bem-estar` com um pedido geral de ergonomia e observe a categoria e o estado `permitido`.
+7. Troque o JWT para o de um administrador. Consulte `/agendamentos`, demonstre alteração de status e consulte colaboradores, horários e bloqueios. Faça qualquer escrita somente em registros de teste.
+
+## Integração com o aplicativo
+
+O [front-end EcoFit](https://github.com/WesleyTelles/frontend-bb-massoterapia) usa React Native, Expo e TypeScript. `EXPO_PUBLIC_API_URL` aponta para o Render por padrão e pode ser substituída em desenvolvimento. O cliente consome REST e envia `Authorization: Bearer <token>`. O app revalida a sessão em `/auth/me`, guarda o token no SecureStore em Android/iOS e mantém a sessão Web em memória.
+
+O calendário consulta disponibilidades por data. Ao confirmar, o app envia somente os IDs do vínculo e da vaga. O histórico consulta `/agendamentos/me`. Nos detalhes, o cancelamento próprio atualiza o estado local a partir da resposta e revalida histórico e vagas. O app diferencia conflitos de intervalo e apresenta as datas retornadas quando disponíveis. Os agentes mantêm os contratos de `/chat` e `/agents/bem-estar`. A administração envia as chaves de idempotência dos lotes e bloqueios no corpo.
+
+O aplicativo chama apenas a API do EcoFit. O backend detém as credenciais do Supabase e do Gemini, o controle de autorização e a decisão de negócio. A auditoria conferiu os contratos do código e a exposição pública dos endpoints. A homologação de operações autenticadas em produção e em aparelhos físicos é separada.
 
 ## Deploy e operação
 
-O fluxo operacional do projeto usa o Render vinculado à `main`. O arquivo [render.yaml](render.yaml) declara serviço Python no plano Free, instalação por `pip install -r requirements.txt`, Python `3.12.5` e:
+O [Blueprint do Render](render.yaml) declara serviço Python em plano Free, `pip install -r requirements.txt`, runtime Python 3.12.5 e verificação de saúde em `/health`.
 
-```sh
+```bash
 uvicorn app.main:app --host 0.0.0.0 --port $PORT
 ```
 
-O Blueprint usa **`healthCheckPath: /health`**, não `/ready`. Isso mantém o diagnóstico de processo independente da disponibilidade inicial do banco; a aplicação protege as operações de criação mesmo que o health check esteja verde. A branch de deploy, o auto-deploy e os valores do serviço remoto precisam ser conferidos no painel: não estão integralmente declarados nesse arquivo.
+| Rota | O que confirma |
+| --- | --- |
+| `/health` | Processo FastAPI respondendo |
+| `/health/db` | Consulta simples a colaboradores no Supabase |
+| `/ready` | Sincronização e cobertura efetiva da agenda verificadas |
 
-| Endpoint | O que confirma | O que não confirma |
-| --- | --- | --- |
-| `/health` | Processo respondendo | Banco, migrations ou agenda completa |
-| `/health/db` | Consulta simples ao banco | Todos os grants/RPCs e cobertura da agenda |
-| `/ready` | Sincronização do dia e cobertura verificada no banco | Disponibilidade do Gemini ou saúde de todas as integrações |
+Configure as credenciais no serviço do Render e confirme no painel a branch e as opções de implantação. A aplicação pressupõe schema compatível. Aplique migrations pendentes de forma controlada antes de publicar código que depende delas. Em janela de manutenção, recupere a prontidão e valide os fluxos em ambiente autorizado antes de liberar gravações. [Guia de agenda e recuperação](database/README_agenda_automatica.md)
 
-### Procedimento de publicação
-
-1. Identifique commits e migrations realmente pendentes; confirme backup e possibilidade de restauração antes de modificar o banco.
-2. Isole escritores do FastAPI e também Data API, GraphQL/Realtime e outros clientes aplicáveis; parar o Render sozinho não bloqueia acesso direto ao banco.
-3. Execute os diagnósticos e aplique manualmente somente migrations pendentes, em ordem, conferindo cada transação e o schema cache PostgREST.
-4. Configure segredos no servidor, incluindo o hash da chave de leitura; não publique credenciais no Git nem no cliente.
-5. Publique código compatível depois do banco. O repositório não executa migrations automaticamente no startup.
-6. Aguarde `/health`, `/health/db` e `/ready`; valide admin/colaborador, agenda de leitura, bloqueios, reserva/cancelamento, 15 dias e fluxo Gemini antes de reabrir tráfego.
-
-No Render Free, considere suspensão e cold start. O worker não é um cron independente: enquanto a instância dorme não gera vagas. Após despertar/reinicializar, reconstitui a janela; o cliente deve tratar 503 temporário sem contornar o gate nem disparar repetidamente novas reservas sem conferir o resultado anterior.
-
-O deploy Linux não usa caminhos PowerShell nem `--reload`. O start usa porta do ambiente, e `tzdata`/dependências são instalados pelo requirements. Importação exige `JWT_SECRET_KEY`; falta de banco/RPCs deixa prontidão indisponível.
-
-**Recuperação:** mantenha o isolamento quando uma migration falhar; a sequência não é uma transação única. Rollback de código não desfaz DDL, grants, inativação de contas ou remoção de RPCs. Prefira correção compatível para frente ou restauração previamente validada do banco; só retorne código após confirmar sua compatibilidade com o schema presente.
+Enquanto a instância estiver suspensa, o worker fica parado. Ao reiniciar, a agenda precisa completar a verificação para aceitar novas reservas. O cliente deve tratar o HTTP 503 e verificar o resultado anterior antes de reenviar uma escrita incerta.
 
 ## Limitações e evolução
 
-| Situação | Escopo |
-| --- | --- |
-| Implementado | API JWT admin/colaborador, agenda automática, bloqueios, leitura protegida, criação via LangGraph e integração local do chat/bem-estar nesta branch |
-| Em desenvolvimento separado | Cancelamento por linguagem natural em `feature/langgraph-cancelamento`, sem integração à `main` nesta documentação |
-| Não implementado | Frontend, login de profissionais, associação obrigatória de profissional, notificações, remarcação dedicada, refresh token e recuperação de senha HTTP |
-| Possibilidades futuras, sem compromisso de entrega | Interface de usuário, notificações e importação regional de feriados, sujeitos a definição de requisitos e segurança |
+- A API atual oferece cancelamento próprio e administrativo. A remarcação dedicada e o cancelamento de reservas confirmadas pelo chat permanecem fora da entrega atual. A branch experimental de cancelamento textual não integra esta `main`.
+- A sessão conversacional é local ao processo. Persistência compartilhada para múltiplas instâncias é uma possibilidade de evolução.
+- A agenda automática considera feriados nacionais. Exceções locais são administradas por bloqueios.
+- Notificações, recuperação pública de senha, refresh tokens e login de massoterapeuta não fazem parte da API atual.
+- A qualidade da interpretação contextual depende do modelo e da disponibilidade do Gemini. Os fluxos REST seguem disponíveis conforme o estado do banco e da agenda.
 
-Não há garantia de execução periódica enquanto o processo estiver suspenso. A leitura compartilha uma chave sem identificação individual de profissionais. A integração LLM depende de serviço externo; os testes locais não certificam grants, ownership, rede, modelo ou configuração do Supabase/Render reais.
+## Equipe e contexto acadêmico
+
+O EcoFit foi desenvolvido no contexto de atendimento de massoterapia aos colaboradores do Banco do Brasil. Os registros de autoria e colaboração estão nos históricos dos repositórios. [Contribuidores do backend](https://github.com/RenataGusmao/bb-massoterapia-ai/graphs/contributors) · [Contribuidores do aplicativo](https://github.com/WesleyTelles/frontend-bb-massoterapia/graphs/contributors)
 
 ## Documentação complementar
 
@@ -592,11 +635,9 @@ Não há garantia de execução periódica enquanto o processo estiver suspenso.
 | [Agendamentos transacionais](database/README_agendamentos.md) | Regras, estados, conflitos e ambiente PostgreSQL descartável |
 | [Cancelamento direto pelo colaborador](docs/AGENDAMENTO_DIRETO_COLABORADOR.md) | Matriz de integração, contrato HTTP e roteiro de teste local |
 | [Disponibilidade sem profissional](database/README_disponibilidade.md) | Lotes, vagas, capacidade e preservação do legado |
-| [Segurança e permissões](database/README_seguranca.md) | Escopo da 005 e limites dos privilégios padrão; ler junto com o guia atual |
+| [Segurança e permissões](database/README_seguranca.md) | Escopo da 005 e limites dos privilégios padrão. Ler junto com o guia atual |
 | [Acesso da terceirizada](database/README_terceirizada.md) | Registro histórico da 004, não uma funcionalidade ativa |
-| [Diagnóstico de agendamentos](database/diagnostico_agendamentos.sql) | Inspeção manual de inconsistências; conferir compatibilidade com o schema antes de executar |
+| [Diagnóstico de agendamentos](database/diagnostico_agendamentos.sql) | Inspeção manual de inconsistências. Conferir compatibilidade com o schema antes de executar |
 | [Diagnóstico de segurança](database/diagnostico_seguranca.sql) | Inspeção de ACLs/RLS e pré-condições da etapa de segurança |
 | [Preflight da agenda](database/diagnostico_pre_agenda_automatica.sql) | Catálogos e pré-condições antes do upgrade da agenda |
 | [Diagnóstico institucional histórico](database/diagnostico_terceirizada.sql) | Referência da etapa 004, não checklist do modelo atual |
-
-Os guias antigos conservam fotografias de suas etapas e podem mencionar perfis/RPCs já retirados ou declarações de implantação datadas. Para comportamento atual, prevalecem o código da `main`, a sequência incremental completa, este README e o guia da agenda. Nenhuma execução remota deve ser presumida a partir da existência de um script.
