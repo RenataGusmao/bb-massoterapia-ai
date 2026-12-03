@@ -32,16 +32,6 @@ Backend do EcoFit, também identificado como **BB Massoterapia AI** na API e no 
 - [Equipe e contexto acadêmico](#equipe-e-contexto-acadêmico)
 - [Documentação complementar](#documentação-complementar)
 
-## Estado da entrega
-
-| Situação | Evidência |
-| --- | --- |
-| Contrato publicado | Em 3 de dezembro de 2026, o OpenAPI público v0.3.0 apresentou os mesmos 25 caminhos, 30 operações e componentes do código local da `main` (`d031bdc`). Inclui reserva direta, cancelamento próprio, chat e bem-estar. |
-| Serviços públicos consultados | `GET /health`, `/health/db`, `/ready`, `/docs` e `/openapi.json` responderam HTTP 200 no momento da consulta. |
-| Alterações locais de API | A comparação do OpenAPI não mostrou rotas locais adicionais. O contrato HTTP por si só não identifica a revisão implantada de lógica interna, como o reconhecimento de datas no chat. |
-| Aplicativo | A branch `feature/ecofit-experiencia-agendamento` (`444e5df`) consome a reserva direta, o histórico, o cancelamento próprio e os agentes. |
-| Experimental ou fora do escopo | Cancelamento textual permanece na branch `feature/langgraph-cancelamento`. Remarcação dedicada ainda não tem contrato na API atual. |
-
 ## Funcionalidades e perfis
 
 | Área | Funcionalidades |
